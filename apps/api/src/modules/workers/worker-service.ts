@@ -5,7 +5,7 @@ import { and, eq } from "drizzle-orm";
 import type { WorkerPairingRequest, WorkerPairingResponse, WorkerState } from "@metamate/shared";
 
 import type { Database } from "../../database/client.js";
-import { browserWorkers } from "../../database/schema.js";
+import { browserWorkers, productDomains, products } from "../../database/schema.js";
 import { AuthError, AuthService, assertServiceScope } from "../auth/auth-service.js";
 
 export const WORKER_LEASE_MS = 20_000;
@@ -21,6 +21,14 @@ export class WorkerService {
   public constructor(private readonly db: Database, private readonly auth: AuthService) {}
 
   public async pair(workspaceId: string, input: WorkerPairingRequest): Promise<WorkerPairingResponse> {
+    const product = await this.db.select({ id: products.id }).from(products)
+      .innerJoin(productDomains, eq(productDomains.productId, products.id))
+      .where(and(
+        eq(products.id, input.productId),
+        eq(products.workspaceId, workspaceId),
+        eq(productDomains.origin, input.authorizedOrigin),
+      )).get();
+    if (!product) throw new WorkerError("NOT_FOUND", "Authorized product origin not found");
     const issued = await this.auth.issueServiceToken({
       workspaceId,
       name: `worker:${input.productId}`,

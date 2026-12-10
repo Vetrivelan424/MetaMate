@@ -3,12 +3,19 @@ import { randomUUID } from "node:crypto";
 import express from "express";
 import { z } from "zod";
 
-import { workerPairingRequestSchema, workerPairingResponseSchema } from "@metamate/shared";
+import {
+  demoLinkCreateSchema,
+  identifierSchema,
+  productRegistrationSchema,
+  workerPairingRequestSchema,
+  workerPairingResponseSchema,
+} from "@metamate/shared";
 import type { ApiErrorCode, ApiResponse } from "@metamate/shared";
 
 import type { Database } from "./database/client.js";
 import { AuthError, AuthService } from "./modules/auth/auth-service.js";
 import { WorkerError, WorkerService } from "./modules/workers/worker-service.js";
+import { ProductError, ProductService } from "./modules/products/product-service.js";
 
 const loginSchema = z.strictObject({
   workspaceId: z.string().min(1).max(128),
@@ -34,6 +41,7 @@ const publicErrorCode = (error: unknown): ApiErrorCode => {
     return "AUTHENTICATION_REQUIRED";
   }
   if (error instanceof WorkerError) return error.code;
+  if (error instanceof ProductError) return error.code;
   return "INTERNAL_ERROR";
 };
 
@@ -41,6 +49,14 @@ export const createApp = (db: Database) => {
   const app = express();
   const auth = new AuthService(db);
   const workers = new WorkerService(db, auth);
+  const products = new ProductService(db);
+  const admin = async (authorization: string | undefined) => {
+    const principal = await auth.authenticateBearer(bearerToken(authorization));
+    if (principal.kind !== "user" || principal.role !== "admin") {
+      throw new AuthError("FORBIDDEN", "Administrator access required");
+    }
+    return principal;
+  };
   app.disable("x-powered-by");
   app.use(express.json({ limit: "64kb" }));
 
@@ -82,10 +98,7 @@ export const createApp = (db: Database) => {
 
   app.post("/api/v1/workers/pair", async (request, response, next) => {
     try {
-      const principal = await auth.authenticateBearer(bearerToken(request.header("authorization")));
-      if (principal.kind !== "user" || principal.role !== "admin") {
-        throw new AuthError("FORBIDDEN", "Administrator access required");
-      }
+      const principal = await admin(request.header("authorization"));
       const input = workerPairingRequestSchema.parse(request.body);
       const paired = await workers.pair(principal.workspaceId, input);
       response.set("Cache-Control", "no-store");
@@ -93,6 +106,56 @@ export const createApp = (db: Database) => {
     } catch (error) {
       next(error);
     }
+  });
+
+  app.post("/api/v1/products", async (request, response, next) => {
+    try {
+      const principal = await admin(request.header("authorization"));
+      const input = productRegistrationSchema.parse(request.body);
+      response.status(201).json({ success: true, data: await products.register(principal.workspaceId, input) });
+    } catch (error) { next(error); }
+  });
+
+  app.get("/api/v1/products/:id", async (request, response, next) => {
+    try {
+      const principal = await admin(request.header("authorization"));
+      const id = identifierSchema.parse(request.params.id);
+      response.json({ success: true, data: await products.get(principal.workspaceId, id) });
+    } catch (error) { next(error); }
+  });
+
+  app.get("/api/v1/products/:id/readiness", async (request, response, next) => {
+    try {
+      const principal = await admin(request.header("authorization"));
+      const id = identifierSchema.parse(request.params.id);
+      response.json({ success: true, data: await products.readiness(principal.workspaceId, id) });
+    } catch (error) { next(error); }
+  });
+
+  app.post("/api/v1/demo-links", async (request, response, next) => {
+    try {
+      const principal = await admin(request.header("authorization"));
+      const input = demoLinkCreateSchema.parse(request.body);
+      response.set("Cache-Control", "no-store");
+      response.status(201).json({ success: true, data: await products.createLink(principal.workspaceId, input.productId) });
+    } catch (error) { next(error); }
+  });
+
+  app.get("/api/v1/demo-links/:slug", async (request, response, next) => {
+    try {
+      response.set("Cache-Control", "no-store");
+      const slug = z.string().max(128).parse(request.params.slug);
+      response.json({ success: true, data: await products.resolveLink(slug) });
+    } catch (error) { next(error); }
+  });
+
+  app.post("/api/v1/demo-links/:id/revoke", async (request, response, next) => {
+    try {
+      const principal = await admin(request.header("authorization"));
+      const id = identifierSchema.parse(request.params.id);
+      await products.revokeLink(principal.workspaceId, id);
+      response.json({ success: true, data: { revoked: true } });
+    } catch (error) { next(error); }
   });
 
   app.use((error: unknown, _request: express.Request, response: express.Response, next: express.NextFunction) => {
@@ -111,7 +174,7 @@ export const createApp = (db: Database) => {
             ? 500
             : 401;
     const message =
-      error instanceof AuthError || error instanceof WorkerError || error instanceof z.ZodError
+      error instanceof AuthError || error instanceof WorkerError || error instanceof ProductError || error instanceof z.ZodError
         ? error.message
         : "An internal error occurred";
     const body: ApiResponse<never> = {
@@ -121,5 +184,5 @@ export const createApp = (db: Database) => {
     response.status(status).json(body);
   });
 
-  return { app, auth, workers };
+  return { app, auth, workers, products };
 };

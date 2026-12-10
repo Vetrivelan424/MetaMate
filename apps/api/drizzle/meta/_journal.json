@@ -15,6 +15,13 @@
       "when": 1796934194065,
       "tag": "0001_slim_brother_voodoo",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796935377022,
+      "tag": "0002_lyrical_fallen_one",
+      "breakpoints": true
     }
   ]
 }

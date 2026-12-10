@@ -133,3 +133,42 @@ export const browserWorkers = sqliteTable(
     uniqueIndex("browser_workers_principal_unique").on(table.servicePrincipalId),
   ],
 );
+
+export const products = sqliteTable(
+  "products",
+  {
+    id: text("id").primaryKey(),
+    workspaceId: text("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    createdAt,
+  },
+  (table) => [index("products_workspace_idx").on(table.workspaceId)],
+);
+
+export const productDomains = sqliteTable(
+  "product_domains",
+  {
+    id: text("id").primaryKey(),
+    productId: text("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+    origin: text("origin").notNull(),
+    createdAt,
+  },
+  (table) => [uniqueIndex("product_domains_product_origin_unique").on(table.productId, table.origin)],
+);
+
+export const demoLinks = sqliteTable(
+  "demo_links",
+  {
+    id: text("id").primaryKey(),
+    workspaceId: text("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+    productId: text("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+    slugHash: text("slug_hash").notNull(),
+    expiresAt: text("expires_at").notNull(),
+    revokedAt: text("revoked_at"),
+    createdAt,
+  },
+  (table) => [
+    uniqueIndex("demo_links_slug_hash_unique").on(table.slugHash),
+    index("demo_links_workspace_product_idx").on(table.workspaceId, table.productId),
+  ],
+);

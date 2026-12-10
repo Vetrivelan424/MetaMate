@@ -2,4 +2,5 @@ export * from "./api.js";
 export * from "./browser.js";
 export * from "./common.js";
 export * from "./lifecycle.js";
+export * from "./product.js";
 export * from "./socket.js";

@@ -28,6 +28,7 @@ describe("T02 worker pairing and authenticated command transport", () => {
   let client: Socket | undefined;
   let app: ReturnType<typeof createApp>["app"];
   let adminToken: string;
+  let productId: string;
 
   beforeEach(async () => {
     database = createDatabase(":memory:");
@@ -47,6 +48,11 @@ describe("T02 worker pairing and authenticated command transport", () => {
       email: "worker-admin@example.test",
       password: "Valid-test-password-1!",
     })).token;
+    const product = await request(app).post("/api/v1/products")
+      .set("authorization", `Bearer ${adminToken}`)
+      .send({ name: "Test Product", authorizedOrigin: "http://localhost:5174" });
+    expect(product.status).toBe(201);
+    productId = (product.body as { data: { id: string } }).data.id;
     server = createServer(app);
     gateway = new WorkerGateway(server, api.workers, ["http://localhost:5173"]);
     await new Promise<void>((resolve) => { server.listen(0, "127.0.0.1", resolve); });
@@ -61,7 +67,7 @@ describe("T02 worker pairing and authenticated command transport", () => {
   const pair = async (appInstance: typeof app, token: string): Promise<WorkerPairingResponse> => {
     const response = await request(appInstance).post("/api/v1/workers/pair")
       .set("authorization", `Bearer ${token}`)
-      .send({ productId: "product_test", authorizedOrigin: "http://localhost:5174" });
+      .send({ productId, authorizedOrigin: "http://localhost:5174" });
     expect(response.status).toBe(201);
     return (response.body as { data: WorkerPairingResponse }).data;
   };
@@ -89,7 +95,7 @@ describe("T02 worker pairing and authenticated command transport", () => {
       .set("authorization", `Bearer ${adminToken}`)
       .send({ productId: "product_test", authorizedOrigin: "http://untrusted.example.test" })).status).toBe(400);
     const paired = await pair(app, adminToken);
-    expect(paired).toMatchObject({ workspaceId: FICTIONAL_WORKSPACE_ID, productId: "product_test" });
+    expect(paired).toMatchObject({ workspaceId: FICTIONAL_WORKSPACE_ID, productId });
     expect(paired.token).toBeTruthy();
   });
 

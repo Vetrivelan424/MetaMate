@@ -109,3 +109,14 @@ export function observePage(scope: ObservationScope): PageSnapshot {
     timestamp: new Date().toISOString(),
   });
 }
+
+export function findObservedElement(snapshot: PageSnapshot, elementId: string): HTMLElement | undefined {
+  const expected = snapshot.discoveredElements.find((element) => element.id === elementId);
+  if (!expected) return undefined;
+  for (const node of document.querySelectorAll<HTMLElement>(selectors)) {
+    const current = toElement(node);
+    if (current?.id === expected.id && current.locatorFingerprint === expected.locatorFingerprint
+      && current.label === expected.label && current.disabled === expected.disabled) return node;
+  }
+  return undefined;
+}

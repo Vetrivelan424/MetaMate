@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -26,6 +26,8 @@ const password = randomBytes(24).toString("hex");
 const secret = randomBytes(20).toString("hex");
 const profilePath = await mkdtemp(join(tmpdir(), "metamate-snapshot-"));
 const extensionPath = fileURLToPath(new URL("../dist/", import.meta.url));
+const harnessPath = join(extensionPath, "test-harness.html");
+await writeFile(harnessPath, "<!doctype html><title>MetaMate smoke harness</title>");
 const productPath = fileURLToPath(new URL("../../demo-product/dist/server.js", import.meta.url));
 const product = spawn(process.execPath, [productPath], {
   env: {
@@ -54,6 +56,8 @@ try {
     args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],
   });
   const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
+  const controlPage = await context.newPage();
+  await controlPage.goto(`chrome-extension://${new URL(worker.url()).host}/test-harness.html`);
   const scope = {
     authorizedOrigin: baseUrl,
     sessionId: randomUUID(),
@@ -62,6 +66,7 @@ try {
   };
   await worker.evaluate((value) => chrome.storage.local.set({ observationScope: value }), scope);
   const page = await context.newPage();
+  await page.setViewportSize({ width: 1280, height: 450 });
   await page.goto(`${baseUrl}/login?token=${secret}`);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
@@ -85,13 +90,52 @@ try {
   assert.ok(first.discoveredElements.some((element) => element.label === "Status filter"));
   assert.notEqual(first.snapshotId, second.snapshotId);
   assert.deepEqual(first.discoveredElements.map((element) => element.id), second.discoveredElements.map((element) => element.id));
+  const execute = async (command) => controlPage.evaluate(
+    (input) => chrome.runtime.sendMessage({ type: "metamate:execute", command: input }), command,
+  );
+  await page.bringToFront();
+  const command = (snapshot, action) => ({
+    sessionId: scope.sessionId, workerId: scope.workerId, commandId: randomUUID(),
+    snapshotId: snapshot.snapshotId, timeoutMs: 5_000, ...action,
+  });
+  const scrolled = await execute(command(second, { action: "scroll", direction: "down", distancePx: 200 }));
+  assert.equal(scrolled.result.verified, true);
+  assert.ok(await page.evaluate(() => window.scrollY > 0));
+  const afterScroll = pageSnapshotSchema.parse((await observe()).snapshot);
+  const filterId = afterScroll.discoveredElements.find((element) => element.label === "Status filter")?.id;
+  assert.ok(filterId);
+  const selected = await execute(command(afterScroll, { action: "select", elementId: filterId, value: "delayed" }));
+  assert.equal(selected.result.verified, true);
+  assert.equal(await page.getByLabel("Status filter").inputValue(), "delayed");
+  const stale = await execute(command(afterScroll, { action: "scroll", direction: "up", distancePx: 100 }));
+  assert.equal(stale.result.errorCode, "STALE_SNAPSHOT");
+  const afterSelect = pageSnapshotSchema.parse((await observe()).snapshot);
+  const applyId = afterSelect.discoveredElements.find((element) => element.label === "Apply filter")?.id;
+  assert.ok(applyId);
+  const applied = await execute(command(afterSelect, { action: "click", elementId: applyId }));
+  assert.equal(applied.result.verified, true);
+  await page.waitForURL("**/shipments?status=delayed");
+  assert.equal(await page.locator("tbody tr").count(), 2);
+  const afterFilter = pageSnapshotSchema.parse((await observe()).snapshot);
+  const navigated = await execute(command(afterFilter, { action: "navigate", url: `${baseUrl}/reports`, expectedOutcome: "Shipment status" }));
+  assert.equal(navigated.result.verified, true);
+  await page.getByRole("heading", { name: "Shipment status" }).waitFor();
+  const reportSnapshot = pageSnapshotSchema.parse((await observe()).snapshot);
+  const signOutId = reportSnapshot.discoveredElements.find((element) => element.label === "Sign out")?.id;
+  assert.ok(signOutId);
+  const unsafe = await execute(command(reportSnapshot, { action: "click", elementId: signOutId }));
+  assert.equal(unsafe.result.errorCode, "FORBIDDEN_ACTION");
+  const outside = await execute(command(reportSnapshot, { action: "navigate", url: "https://example.com/" }));
+  assert.equal(outside.result.errorCode, "NAVIGATION_BLOCKED");
+  assert.equal(new URL(page.url()).pathname, "/reports");
   await worker.evaluate((value) => chrome.storage.local.set({ observationScope: value }), {
     ...scope, authorizedOrigin: `http://localhost:${port}`,
   });
   assert.equal((await observe()).code, "UNAUTHORIZED_ORIGIN");
-  console.log("T03 Chrome smoke passed: real LogiFlow page, stable IDs, secret exclusion, origin rejection.");
+  console.log("T03/T04 Chrome smoke passed: real LogiFlow inspection, filter, navigation and policy rejection.");
 } finally {
   await context?.close();
   product.kill();
+  await rm(harnessPath, { force: true });
   await rm(profilePath, { recursive: true, force: true, maxRetries: 3, retryDelay: 500 });
 }

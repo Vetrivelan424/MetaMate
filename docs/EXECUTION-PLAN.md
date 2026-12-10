@@ -36,7 +36,7 @@ All boxes start unchecked because the repository has not been inspected. This is
 - [ ] G2 | ALL | P0 | deps: C03,C04,C05,C06,C07,G1 | First live AI demo. **Accept:** actual login, live call, actual screen, unscripted voice request, verified navigation/result. Record evidence and limitations.
 
 ## Phase 3 — Human Bridge and cleanup (H6–9)
-- [ ] H01 | D2 | P0 | deps: T01 | Employee expertise, actual persisted availability/presence and UTC calendar slots. **Accept:** correct available expert selected; conflict tests.
+- [x] H01 | D2 | P0 | deps: T01 | Employee expertise, actual persisted availability/presence and UTC calendar slots. **Accept:** correct available expert selected; conflict tests. `VERIFIED` (H01-20261211-01); internal calendar only, seed expert offline until configured.
 - [ ] H02 | D2 | P0 | deps: H01,C04 | Escalation with consent, owner assignment, expiring invitation, accept/decline, same-room token. **Accept:** scoped invite and verified actual participant presence.
 - [ ] H03 | D1 | P0 | deps: C05,H02 | Agent expert tools, Context Passport, consent, narration/action pause and resume. **Accept:** complex request escalates without hallucination; AI stops during human control and resumes.
 - [ ] H04 | FE | P0 | deps: H02 | Expert workspace, real notification, Context Passport, accept/join/takeover/release. **Accept:** third device joins original room.

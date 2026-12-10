@@ -42,7 +42,24 @@ try {
   const identity = `prospect:${prospectId}`;
   await page.waitForTimeout(1_000);
   assert.equal(await service.participantPresent(roomName, identity), true);
-  console.log("LiveKit smoke passed: real room, explicit dispatch record, Chrome participant connection and server-side presence.");
+  const expertId = randomUUID();
+  const expertToken = await service.participantToken(roomName, "expert", expertId);
+  const expertPage = await browser.newPage();
+  await expertPage.goto("about:blank");
+  await expertPage.addScriptTag({ path: require.resolve("livekit-client") });
+  const expertConnected = await expertPage.evaluate(async ({ url, participantToken }) => {
+    const sdk = (window as unknown as { LivekitClient: {
+      Room: new () => { connect: (host: string, jwt: string) => Promise<void>; state: string };
+    } }).LivekitClient;
+    const room = new sdk.Room();
+    await room.connect(url, participantToken);
+    return room.state;
+  }, { url: config.LIVEKIT_URL, participantToken: expertToken });
+  assert.equal(expertConnected, "connected");
+  await expertPage.waitForTimeout(1_000);
+  assert.equal(await service.participantPresent(roomName, `expert:${expertId}`), true);
+  assert.equal(await service.participantPresent(roomName, identity), true);
+  console.log("LiveKit smoke passed: real room, dispatch record, Chrome prospect and expert-role participants in same room, server-side presence.");
 } finally {
   await browser?.close();
   await api.room.deleteRoom(roomName);

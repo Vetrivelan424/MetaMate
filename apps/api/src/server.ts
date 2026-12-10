@@ -7,6 +7,8 @@ import { loadApiConfig } from "./config/env.js";
 import { createDatabase } from "./database/client.js";
 import { runMigrations } from "./database/migrate.js";
 import { seedFictionalWorkspace } from "./database/seed.js";
+import { ExpertService } from "./modules/calendar/expert-service.js";
+import { InvitationService } from "./modules/handover/invitation-service.js";
 import { LiveKitRoomService, loadLiveKitConfig } from "./modules/livekit/room-service.js";
 import { ProductService } from "./modules/products/product-service.js";
 import { SessionService } from "./modules/sessions/session-service.js";
@@ -24,13 +26,15 @@ const workerGatewayRef: { current?: WorkerGateway } = {};
 const hasLiveKitConfiguration = ["LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET", "LIVEKIT_AGENT_NAME"]
   .every((name) => Boolean(process.env[name]));
 const rooms = hasLiveKitConfiguration ? new LiveKitRoomService(loadLiveKitConfig(process.env)) : undefined;
-const sessions = rooms ? new SessionService(database.db, new ProductService(database.db), rooms, {
+const products = new ProductService(database.db);
+const sessions = rooms ? new SessionService(database.db, products, rooms, {
   assignSession: (workspaceId, workerId, sessionId, productId, roomName) => {
     if (!workerGatewayRef.current) throw new Error("Worker gateway unavailable");
     workerGatewayRef.current.assignSession(workspaceId, workerId, sessionId, productId, roomName);
   },
 }) : undefined;
-const { app, workers } = createApp(database.db, sessions);
+const invitations = rooms ? new InvitationService(database.db, products, new ExpertService(database.db), rooms) : undefined;
+const { app, workers } = createApp(database.db, sessions, invitations);
 const httpServer = createServer(app);
 const workerGateway = new WorkerGateway(httpServer, workers, config.allowedOrigins);
 workerGatewayRef.current = workerGateway;

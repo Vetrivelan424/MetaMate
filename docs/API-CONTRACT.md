@@ -78,4 +78,16 @@ All session/token responses set `Cache-Control: no-store`. Server startup leaves
 
 This is an internal persisted calendar, not Google/Microsoft availability. A newly seeded fictional employee starts `offline`; an operator must explicitly configure presence and UTC windows before the expert can be offered. H02/H05 add invitation and transactional booking workflows; current slot results are advisory until a booking is confirmed.
 
+## H02 implementation pending live human acceptance
+
+| Method | Path | Authentication | Behavior |
+|---|---|---|---|
+| POST | `/api/v1/sessions/:id/escalate` | active guest link in body | Requires `consent:true`, expertise and exact question; selects a linked employee account from persisted presence/UTC availability, and stores a five-minute invite for that session. Returns 409 if none is available. |
+| GET | `/api/v1/sessions/:id/invitations` | active guest link bearer | Returns status only for invitations in that link's session; `joined` is not set by this route. |
+| GET | `/api/v1/invitations` | employee bearer | Lists only invitations assigned to the authenticated employee account; expires overdue pending invites. |
+| POST | `/api/v1/invitations/:id/respond` | assigned employee bearer | Accept or decline once before expiry. Acceptance issues a 15-minute expert token for the original room; decline issues no token. |
+| POST | `/api/v1/invitations/:id/verify-join` | assigned employee bearer | Queries LiveKit server participant state for `expert:<invitationId>` and records `joined` only when present; a later absence reverts the visible state to `accepted`. |
+
+The invitation is delivered by persisted polling for the future expert UI, not by email/SMS. Automated API tests use a provider stand-in; a separate live smoke connects a prospect and expert-role Chrome participant to one real LiveKit room. No human expert has accepted and spoken in a real call yet, so H02 remains unchecked in the execution plan.
+
 The remaining endpoint inventory and purpose remain in `docs/MASTER-PROMPT.md` section 7 until their modules implement concrete request/response schemas. C01 does not claim session allocation, browser policy or calendar endpoints.

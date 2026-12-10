@@ -220,3 +220,25 @@ export const demoSessions = sqliteTable(
     index("demo_sessions_worker_state_idx").on(table.workerId, table.state),
   ],
 );
+
+export const expertInvitations = sqliteTable(
+  "expert_invitations",
+  {
+    id: text("id").primaryKey(),
+    workspaceId: text("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+    sessionId: text("session_id").notNull().references(() => demoSessions.id, { onDelete: "cascade" }),
+    employeeId: text("employee_id").notNull().references(() => employees.id),
+    expertise: text("expertise").notNull(),
+    question: text("question").notNull(),
+    state: text("state", { enum: ["invited", "accepted", "joined", "declined", "expired"] })
+      .notNull().default("invited"),
+    expiresAt: text("expires_at").notNull(),
+    respondedAt: text("responded_at"),
+    joinedAt: text("joined_at"),
+    createdAt,
+  },
+  (table) => [
+    index("expert_invitations_session_state_idx").on(table.sessionId, table.state),
+    index("expert_invitations_employee_state_idx").on(table.employeeId, table.state),
+  ],
+);

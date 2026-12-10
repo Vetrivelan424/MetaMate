@@ -6,7 +6,9 @@ import { z } from "zod";
 import {
   demoLinkCreateSchema,
   expertSearchSchema,
+  escalationRequestSchema,
   identifierSchema,
+  invitationResponseSchema,
   presenceUpdateSchema,
   productRegistrationSchema,
   setAvailabilitySchema,
@@ -19,6 +21,7 @@ import type { ApiErrorCode, ApiResponse } from "@metamate/shared";
 import type { Database } from "./database/client.js";
 import { AuthError, AuthService } from "./modules/auth/auth-service.js";
 import { ExpertError, ExpertService } from "./modules/calendar/expert-service.js";
+import { InvitationError, InvitationService } from "./modules/handover/invitation-service.js";
 import { WorkerError, WorkerService } from "./modules/workers/worker-service.js";
 import { ProductError, ProductService } from "./modules/products/product-service.js";
 import { SessionError, SessionService } from "./modules/sessions/session-service.js";
@@ -62,10 +65,11 @@ const publicErrorCode = (error: unknown): ApiErrorCode => {
   if (error instanceof ProductError) return error.code;
   if (error instanceof SessionError) return error.code;
   if (error instanceof ExpertError) return error.code;
+  if (error instanceof InvitationError) return error.code;
   return "INTERNAL_ERROR";
 };
 
-export const createApp = (db: Database, sessions?: SessionService) => {
+export const createApp = (db: Database, sessions?: SessionService, invitations?: InvitationService) => {
   const app = express();
   const auth = new AuthService(db);
   const workers = new WorkerService(db, auth);
@@ -265,6 +269,63 @@ export const createApp = (db: Database, sessions?: SessionService) => {
     } catch (error) { next(error); }
   });
 
+  app.post("/api/v1/sessions/:id/escalate", async (request, response, next) => {
+    try {
+      if (!invitations) throw new InvitationError("INVALID_STATE", "Expert invitations unavailable");
+      const id = identifierSchema.parse(request.params.id);
+      const input = escalationRequestSchema.parse(request.body);
+      response.status(201).json({ success: true, data: await invitations.escalate(id, input) });
+    } catch (error) { next(error); }
+  });
+
+  app.get("/api/v1/sessions/:id/invitations", async (request, response, next) => {
+    try {
+      if (!invitations) throw new InvitationError("INVALID_STATE", "Expert invitations unavailable");
+      const id = identifierSchema.parse(request.params.id);
+      const slug = bearerToken(request.header("authorization"));
+      response.set("Cache-Control", "no-store");
+      response.json({ success: true, data: await invitations.guestStatus(id, slug) });
+    } catch (error) { next(error); }
+  });
+
+  app.get("/api/v1/invitations", async (request, response, next) => {
+    try {
+      if (!invitations) throw new InvitationError("INVALID_STATE", "Expert invitations unavailable");
+      const principal = await auth.authenticateBearer(bearerToken(request.header("authorization")));
+      if (principal.kind !== "user" || principal.role !== "employee") {
+        throw new AuthError("FORBIDDEN", "Employee access required");
+      }
+      response.set("Cache-Control", "no-store");
+      response.json({ success: true, data: await invitations.listForEmployee(principal.workspaceId, principal.userId) });
+    } catch (error) { next(error); }
+  });
+
+  app.post("/api/v1/invitations/:id/respond", async (request, response, next) => {
+    try {
+      if (!invitations) throw new InvitationError("INVALID_STATE", "Expert invitations unavailable");
+      const principal = await auth.authenticateBearer(bearerToken(request.header("authorization")));
+      if (principal.kind !== "user" || principal.role !== "employee") {
+        throw new AuthError("FORBIDDEN", "Employee access required");
+      }
+      const id = identifierSchema.parse(request.params.id);
+      const input = invitationResponseSchema.parse(request.body);
+      response.set("Cache-Control", "no-store");
+      response.json({ success: true, data: await invitations.respond(id, principal.workspaceId, principal.userId, input.decision) });
+    } catch (error) { next(error); }
+  });
+
+  app.post("/api/v1/invitations/:id/verify-join", async (request, response, next) => {
+    try {
+      if (!invitations) throw new InvitationError("INVALID_STATE", "Expert invitations unavailable");
+      const principal = await auth.authenticateBearer(bearerToken(request.header("authorization")));
+      if (principal.kind !== "user" || principal.role !== "employee") {
+        throw new AuthError("FORBIDDEN", "Employee access required");
+      }
+      const id = identifierSchema.parse(request.params.id);
+      response.json({ success: true, data: await invitations.verifyJoined(id, principal.workspaceId, principal.userId) });
+    } catch (error) { next(error); }
+  });
+
   app.use((error: unknown, _request: express.Request, response: express.Response, next: express.NextFunction) => {
     void next;
     const code = publicErrorCode(error);
@@ -275,13 +336,13 @@ export const createApp = (db: Database, sessions?: SessionService) => {
           ? 403
           : code === "NOT_FOUND"
             ? 404
-            : code === "INVALID_STATE" || code === "WORKER_UNAVAILABLE"
+            : code === "INVALID_STATE" || code === "WORKER_UNAVAILABLE" || code === "RESOURCE_CONFLICT"
               ? 409
           : code === "INTERNAL_ERROR"
             ? 500
             : 401;
     const message =
-      error instanceof AuthError || error instanceof WorkerError || error instanceof ProductError || error instanceof z.ZodError
+      error instanceof AuthError || error instanceof WorkerError || error instanceof ProductError || error instanceof SessionError || error instanceof ExpertError || error instanceof InvitationError || error instanceof z.ZodError
         ? error.message
         : "An internal error occurred";
     const body: ApiResponse<never> = {

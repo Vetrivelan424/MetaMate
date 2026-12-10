@@ -20,7 +20,7 @@ export class ExpertService {
 
   async listEmployees(workspaceId: string) {
     return this.db.select({
-      id: employees.id, displayName: employees.displayName, email: employees.email,
+      id: employees.id, userId: employees.userId, displayName: employees.displayName, email: employees.email,
       expertiseJson: employees.expertiseJson, presence: employees.presence,
     }).from(employees).where(eq(employees.workspaceId, workspaceId)).orderBy(employees.displayName).all();
   }
@@ -65,7 +65,7 @@ export class ExpertService {
     const candidates = await this.db.select().from(employees).where(and(
       eq(employees.workspaceId, workspaceId), eq(employees.presence, "available"),
     )).orderBy(employees.displayName).all();
-    const available: { id: string; displayName: string; expertise: Expertise[] }[] = [];
+    const available: { id: string; userId: string | null; displayName: string; expertise: Expertise[] }[] = [];
     for (const employee of candidates) {
       const expertise = expertiseSchema.array().parse(JSON.parse(employee.expertiseJson));
       if (!expertise.includes(query.expertise)) continue;
@@ -83,7 +83,7 @@ export class ExpertService {
         lt(calendarBookings.startUtc, query.endUtc),
         gt(calendarBookings.endUtc, query.startUtc),
       )).get();
-      if (!conflict) available.push({ id: employee.id, displayName: employee.displayName, expertise });
+      if (!conflict) available.push({ id: employee.id, userId: employee.userId, displayName: employee.displayName, expertise });
     }
     return available;
   }

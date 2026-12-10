@@ -34,8 +34,14 @@ Populate only the local `.env` values needed by the current task. The committed 
 | `pnpm test` | Runs every workspace test suite. |
 | `pnpm build` | Builds every workspace with a build script. |
 | `pnpm run ci` | Runs lint, typecheck, test and build in CI order. |
-| `pnpm seed:demo` | Seeds LogiFlow after C02 implements its workspace; currently exits with an explicit prerequisite error. |
-| `pnpm start:demo` | Starts required app `dev` scripts after their scaffold tasks exist; currently exits with an explicit missing-workspace error. |
+| `pnpm seed:demo` | Migrates and idempotently seeds the functional LogiFlow SQLite sandbox; requires `LOGIFLOW_DEMO_EMAIL` and `LOGIFLOW_DEMO_PASSWORD` in the shell. |
+| `pnpm start:demo` | Starts required app `dev` scripts after all app scaffold tasks exist; still exits because agent and web workspaces are missing. |
+
+## Functional LogiFlow sandbox
+
+C02 provides a standalone synthetic product at `http://localhost:5174` with actual login, shipment list/filter/detail and persisted status reports. Set `LOGIFLOW_DEMO_EMAIL` and `LOGIFLOW_DEMO_PASSWORD` (12+ characters) privately in the process environment. `LOGIFLOW_DATABASE_URL` defaults to `file:./data/logiflow.db` relative to the process working directory. The committed `.env.example` is a names-only template; pnpm does not automatically load `.env` into the shell.
+
+Run `pnpm seed:demo` and `pnpm --filter @metamate/demo-product dev` from the repository root after setting those variables. The seed is idempotent and does not rotate an existing password on restart. For an isolated sandbox reset, coordinate with its owner before touching the SQLite file. `pnpm --filter @metamate/demo-product browser:smoke` launches local Chrome with runtime-generated synthetic credentials and verifies login, filtering, details, reports and logout; it never touches an external product. The API/agent/extension live demo remains incomplete.
 
 The unpacked extension must be built and loaded separately in Chrome Developer Mode. Required local capture activation and provider setup will be documented by their owning tasks; F03 does not claim those integrations exist.
 

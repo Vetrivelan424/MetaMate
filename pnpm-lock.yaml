@@ -70,6 +70,43 @@ importers:
         specifier: 4.23.15
         version: 4.23.15
 
+  apps/demo-product:
+    dependencies:
+      '@libsql/client':
+        specifier: 0.18.0
+        version: 0.18.0
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(@libsql/client@0.18.0)
+      express:
+        specifier: 5.3.0
+        version: 5.3.0
+      zod:
+        specifier: 4.1.12
+        version: 4.1.12
+    devDependencies:
+      '@types/express':
+        specifier: 5.0.6
+        version: 5.0.6
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+      '@types/supertest':
+        specifier: 7.2.1
+        version: 7.2.1
+      drizzle-kit:
+        specifier: 0.31.11
+        version: 0.31.11
+      playwright-core:
+        specifier: 1.66.0
+        version: 1.66.0
+      supertest:
+        specifier: 7.3.2
+        version: 7.3.2
+      tsx:
+        specifier: 4.23.15
+        version: 4.23.15
+
   packages/shared:
     dependencies:
       zod:
@@ -1698,6 +1735,11 @@ packages:
   picomatch@4.0.7:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
     engines: {node: '>=12'}
+
+  playwright-core@1.66.0:
+    resolution: {integrity: sha512-VjAtmvoI0E5oNYeas7l4sVNybr2Q0fW67YLQGdXQgYvG4YV2DivtSDRaKnVuJuRYhqE6lBs/Mbq7B0FELupSjA==}
+    engines: {node: '>=20'}
+    hasBin: true
 
   postcss@8.5.34:
     resolution: {integrity: sha512-P1Qzj0XXZjMda74C7qiVnBG90UKNbyNUAOeQRBW8X63RsIMV57gevRqjnkELdwtZ/S2/uQFksJhmwuN8xShLPw==}
@@ -3461,6 +3503,8 @@ snapshots:
   picomatch@2.3.2: {}
 
   picomatch@4.0.7: {}
+
+  playwright-core@1.66.0: {}
 
   postcss@8.5.34:
     dependencies:

@@ -8,3 +8,6 @@ onlyBuiltDependencies:
 catalog:
   typescript: 5.8.3
   vitest: 3.2.4
+
+overrides:
+  '@opentelemetry/api': 1.9.0

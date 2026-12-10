@@ -1,0 +1,19 @@
+import { copyFile, mkdir } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+
+import { build } from "esbuild";
+
+const extensionRoot = new URL("../", import.meta.url);
+const outdir = fileURLToPath(new URL("../dist/", import.meta.url));
+await mkdir(outdir, { recursive: true });
+await build({
+  entryPoints: [fileURLToPath(new URL("../src/background/index.ts", import.meta.url))],
+  outfile: fileURLToPath(new URL("../dist/background.js", import.meta.url)),
+  bundle: true,
+  format: "esm",
+  platform: "browser",
+  target: "chrome120",
+  sourcemap: false,
+  minify: false,
+});
+await copyFile(new URL("manifest.json", extensionRoot), new URL("dist/manifest.json", extensionRoot));

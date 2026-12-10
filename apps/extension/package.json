@@ -1,0 +1,20 @@
+{
+  "name": "@metamate/extension",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "browser:smoke": "node scripts/load-smoke.mjs",
+    "lint": "eslint src --max-warnings 0",
+    "typecheck": "tsc --noEmit --project tsconfig.json"
+  },
+  "dependencies": {
+    "@metamate/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/chrome": "0.0.315",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.0"
+  }
+}

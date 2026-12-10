@@ -16,7 +16,7 @@ All boxes start unchecked because the repository has not been inspected. This is
 - [ ] F05 | FE | P0 | deps: F01 | Scaffold React/Vite, design tokens, routes and reusable components. **Accept:** production build and first screen render.
 
 ## Phase 1 — prove risky integrations (H1–3)
-- [ ] T01 | D2 | P0 | deps: F02 | SQLite migrations, seeded fictional workspace/employee, auth and service token scopes. **Accept:** migration/auth tests including tenant rejection.
+- [x] T01 | D2 | P0 | deps: F02 | SQLite migrations, seeded fictional workspace/employee, auth and service token scopes. **Accept:** migration/auth tests including tenant rejection. `VERIFIED` (T01-20261210-01).
 - [ ] T02 | D2 | P0 | deps: T01 | Worker pairing, authenticated socket, heartbeat, command correlation. **Accept:** valid round trip and unauthorized/wrong worker rejected.
 - [ ] T03 | D1 | P0 | deps: F04,F02 | Authorized content script, sanitized DOM snapshots, stable element IDs. **Accept:** inspect actual supported page; secret fields excluded.
 - [ ] T04 | D1 | P0 | deps: T02,T03 | Execute read-only click/scroll/select/navigate, verify fresh state, reject stale/unsafe commands. **Accept:** actual navigation result and policy tests.

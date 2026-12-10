@@ -29,6 +29,14 @@ Runtime schemas and inferred TypeScript types are exported by `@metamate/shared`
 | GET | `/api/v1/auth/me` | user or service bearer token | Returns the server-derived principal and workspace scope. |
 | POST | `/api/v1/auth/logout` | user bearer token | Revokes the hashed session token. |
 
-Only token hashes are persisted. Service-principal tokens have explicit workspace, scope and expiry records and are issued through the internal authentication service until T02/C04 expose their owning pairing/dispatch flows. Cross-workspace access and missing service scopes throw `FORBIDDEN`; route modules must call those guards before resource access.
+Only token hashes are persisted. Service-principal tokens have explicit workspace, scope and expiry records. T02 exposes worker-scoped issuance; agent dispatch issuance remains internal until C04. Cross-workspace access and missing service scopes throw `FORBIDDEN`; route modules must call those guards before resource access.
 
-The remaining endpoint inventory and purpose remain in `docs/MASTER-PROMPT.md` section 7 until their modules implement concrete request/response schemas. F02 established common envelopes; T01 does not claim worker, session, product, LiveKit or calendar endpoints.
+## Implemented in T02
+
+| Method | Path | Authentication | Behavior |
+|---|---|---|---|
+| POST | `/api/v1/workers/pair` | admin bearer token | Accepts `{productId,authorizedOrigin}` and returns `{workerId,workspaceId,productId,authorizedOrigin,token,expiresAt}`. The one-hour `worker:connect` token is shown once, stored hashed, and the response is `Cache-Control: no-store`. Origin must be HTTPS or local HTTP without a path. |
+
+The paired worker connects to Socket.IO with handshake `auth: {token,workerId,workspaceId}`. The credential is bound server-side to exactly that worker and workspace. Product registration/ownership records do not exist until C01; pairing currently accepts an admin-provided product ID and origin, so C01 must bind pairing to a registered product. `WorkerGateway.assignSession` is an internal integration hook, not a public allocation endpoint; C04 must call it only after atomic persisted allocation.
+
+The remaining endpoint inventory and purpose remain in `docs/MASTER-PROMPT.md` section 7 until their modules implement concrete request/response schemas. T02 does not claim session allocation, browser policy, product registration, LiveKit or calendar endpoints.

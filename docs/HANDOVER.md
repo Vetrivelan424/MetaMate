@@ -1,16 +1,16 @@
 # MetaMate — live development checkpoint
 
-Initial template — no repository inspected or development verified. Update after each task or 30 minutes. Never store secret values. Each owner edits their own section; D2 reconciles integration.
+Verified implementation checkpoint. Never store secret values. Each owner edits their own section; D2 reconciles integration.
 
 ## Integration snapshot (D2)
-- Last updated UTC: 2026-12-10T20:10:34Z
-- Branch / checkpoint commit: `main` / `008054c` (verified T01 implementation; this metadata update follows)
-- Current phase/gate: Phase 1 / T01 verified; T02 next
-- Remaining time to deadline: approximately 16 hours 50 minutes at checkpoint
-- Current startup/test status: frozen install and local CI pass; 15/15 tests pass. Built API starts and `/health` responds. Full demo startup remains unavailable because agent, web and demo-product workspaces do not exist.
-- Shared contract changes / pending PRs: F02 added `@metamate/shared` API/browser/socket/lifecycle contracts; no remote or PR is configured
+- Last updated UTC: 2026-12-10T20:32:39Z
+- Branch / checkpoint commit: `main` / `30b465c` (verified T02 implementation; documentation checkpoint follows)
+- Current phase/gate: Phase 1 / T02 verified; T05 live acceptance blocked; Phase 2 C01 next independent D2 task
+- Remaining time to deadline: approximately 16 hours 27 minutes at checkpoint
+- Current startup/test status: frozen install and local CI pass; 18/18 tests pass. T02 uses a real local Socket.IO client/server, not an external extension. Built API health was previously smoke-tested at T01. Full demo startup remains unavailable because agent, web and demo-product workspaces do not exist.
+- Shared contract changes / pending PRs: T02 added pairing schemas and HTTPS/local origin restriction to `@metamate/shared`; no remote or PR is configured
 - Next integration gate: G1
-- Exact next action: execute T02 worker pairing, authenticated Socket.IO connection, heartbeat/lease state and browser-command correlation with unauthorized/wrong-worker rejection tests
+- Exact next action: implement C01 registered product/domain, truthful readiness, scoped/revocable demo link and guest authorization; bind `/workers/pair` to an owned registered product
 
 ## D1 — Extension & AI
 - Branch / checkpoint:
@@ -23,16 +23,21 @@ Initial template — no repository inspected or development verified. Update aft
 - Exact resume command or action:
 
 ## D2 — Backend & Integration
-- Branch / checkpoint: `main` / `008054c` (verified T01 implementation)
-- Current task ID / status: T01 / VERIFIED
-- Completed verified IDs / evidence references: F01 / F01-20261210-01; F02 / F02-20261210-01; F03 / F03-20261210-01; T01 / T01-20261210-01
+- Branch / checkpoint: `main` / `30b465c` (verified T02 implementation)
+- Current task ID / status: T02 / VERIFIED; C01 / IN_PROGRESS documentation preflight
+- Completed verified IDs / evidence references: F01 / F01-20261210-01; F02 / F02-20261210-01; F03 / F03-20261210-01; T01 / T01-20261210-01; T02 / T02-20261211-01
 - Partially implemented task IDs: none
-- Pending task IDs: T02, T05, C01, C02, C04, H01, H02, H05, D2 portion of H06, P03, P04, and release/integration tasks after their dependencies
-- Changed files / pending changes: `apps/api/**`, API contract/status/evidence docs, `packages/shared/package.json`, workspace package/TypeScript metadata and `pnpm-lock.yaml`
-- Last actual test command / result: built API `/health` smoke passed after `pnpm run ci` passed lint, strict typecheck, 15/15 tests and build
-- Blockers / required approvals or env NAMES only: role placeholder was unresolved, so Integration/D2 ownership was used. No Git remote is configured, so push is unavailable. Required names: `NODE_ENV`, `PORT`, `DATABASE_URL`, `PUBLIC_APP_URL`, `ALLOWED_ORIGINS`, `AUTH_SECRET`, `WORKER_PAIRING_SECRET`, `AGENT_SERVICE_SECRET`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_AGENT_NAME`, `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`, `MAX_CONCURRENT_SESSIONS`, `MAX_SESSION_DURATION_SECONDS`, `MAX_BROWSER_ACTIONS`, `MAX_DISCOVERY_STEPS`, `TRANSCRIPT_RETENTION_DAYS`, `VITE_API_URL`, `VITE_LIVEKIT_URL`.
-- Next eligible task / dependency / acceptance check: T02 / T01 verified / authenticated worker-to-API round trip succeeds; invalid token, wrong workspace/worker and mismatched browser result are rejected
-- Exact resume command or action: extend shared worker pairing contracts and API tables; add Socket.IO server auth, bounded heartbeat lease and command broker correlation; use Socket.IO client integration tests for valid and negative cases
+- Pending task IDs: T05 (blocked live acceptance), C01 (next), C02, C04, H01, H02, H05, D2 portion of H06, P03, P04, and release/integration tasks after dependencies
+- Changed files / pending changes: T02 code committed in `30b465c`: `apps/api/src/{app,server,database/schema,modules/auth,modules/workers,realtime}`, `apps/api/drizzle/0001*`, `apps/api/tests/workers.integration.test.ts`, `packages/shared/src/{api,common}.ts`, root/API package metadata and `pnpm-lock.yaml`. Current uncommitted docs: `docs/{EXECUTION-PLAN,HANDOVER,TEST-RESULTS,API-CONTRACT,SOCKET-EVENTS}.md`.
+- Last actual test command / result: `pnpm run ci` passed lint, strict typecheck, 18/18 tests and build after `pnpm install --frozen-lockfile` passed.
+- Current errors / blockers / required env NAMES only: no current CI errors. T05 real-room acceptance cannot run: `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_AGENT_NAME` are absent in this shell; no approved participant/operator is available. Role placeholder remains unresolved, so Integration/D2 ownership continues. No Git remote is configured, so push is unavailable. Environment names for full stack: `NODE_ENV`, `PORT`, `DATABASE_URL`, `PUBLIC_APP_URL`, `ALLOWED_ORIGINS`, `AUTH_SECRET`, `WORKER_PAIRING_SECRET`, `AGENT_SERVICE_SECRET`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_AGENT_NAME`, `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`, `MAX_CONCURRENT_SESSIONS`, `MAX_SESSION_DURATION_SECONDS`, `MAX_BROWSER_ACTIONS`, `MAX_DISCOVERY_STEPS`, `TRANSCRIPT_RETENTION_DAYS`, `VITE_API_URL`, `VITE_LIVEKIT_URL`.
+- Next eligible task / dependency / acceptance check: C01 / T01 verified / authorized registered-product demo link resolves; revoked or invalid link denied. T02 pairing must become product-bound.
+- Exact resume command or action: add product/domain and demo-link migrations/contracts/API routes, enforce tenant/admin ownership and origin verification, return truthful readiness, reject revoked/invalid/expired links, and run integration tests plus root CI.
+
+### Task transitions (2026-12-11, Integration/D2)
+- T02 / D2 / VERIFIED. Started from clean `main` at `21c549c`; frozen install and `pnpm run ci` passed after implementation (`30b465c`). Evidence: T02-20261211-01.
+- T05 / D2 / BLOCKED for live acceptance, not checked: no `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_AGENT_NAME` present; real room and participant connection require approved configuration/operator. No LiveKit code has been implemented or falsely tested.
+- C01 / D2 / IN_PROGRESS preflight. Dependency T01 verified. Intended check: migrate isolated SQLite; register product/authorized domain as admin; issue scoped demo link; resolve metadata; revoke and verify denied; reject invalid/expired/cross-tenant links. Run root lint, typecheck, test and build.
 
 ## FE — Designer / Frontend
 - Branch / checkpoint:
@@ -56,3 +61,5 @@ Initial template — no repository inspected or development verified. Update aft
 | 2026-12-10 | D2 | `start:demo` and `seed:demo` intentionally fail with prerequisite details until their owned app tasks exist | Prevents a missing application from being reported as a successful demo startup |
 | 2026-12-10 | D2 | T01 uses Drizzle 0.45.4 with `@libsql/client` 0.18.0 for local SQLite | better-sqlite3 13.2.0 had no Node 26 prebuild and could not compile without Visual Studio C++; libSQL preserved SQLite/Drizzle and passed migrations/auth tests |
 | 2026-12-10 | D2 | T01 seeds only fictional workspace/employee data and no login credential | An authorized local operator must provision a user/password outside Git; secrets remain environment-only |
+| 2026-12-10 | D2 | T02 authenticates worker sockets with a one-hour scoped, hashed service credential and 20-second heartbeat lease | A paired worker is bound to one workspace/product/origin; C04 must persist session allocation before invoking the internal command gateway |
+| 2026-12-10 | D2 | T05 real LiveKit acceptance cannot run without approved LiveKit configuration and operator participant | Keep T05 unchecked; continue independent C01. Do not equate local token/unit tests with a live media connection |

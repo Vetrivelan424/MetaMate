@@ -17,10 +17,10 @@ All boxes start unchecked because the repository has not been inspected. This is
 
 ## Phase 1 — prove risky integrations (H1–3)
 - [x] T01 | D2 | P0 | deps: F02 | SQLite migrations, seeded fictional workspace/employee, auth and service token scopes. **Accept:** migration/auth tests including tenant rejection. `VERIFIED` (T01-20261210-01).
-- [ ] T02 | D2 | P0 | deps: T01 | Worker pairing, authenticated socket, heartbeat, command correlation. **Accept:** valid round trip and unauthorized/wrong worker rejected.
+- [x] T02 | D2 | P0 | deps: T01 | Worker pairing, authenticated socket, heartbeat, command correlation. **Accept:** valid round trip and unauthorized/wrong worker rejected. `VERIFIED` (T02-20261211-01).
 - [ ] T03 | D1 | P0 | deps: F04,F02 | Authorized content script, sanitized DOM snapshots, stable element IDs. **Accept:** inspect actual supported page; secret fields excluded.
 - [ ] T04 | D1 | P0 | deps: T02,T03 | Execute read-only click/scroll/select/navigate, verify fresh state, reject stale/unsafe commands. **Accept:** actual navigation result and policy tests.
-- [ ] T05 | D2 | P0 | deps: T01 | LiveKit create room, scoped tokens and explicit agent dispatch proof. **Accept:** real room and participant connect with correct restrictions.
+- [ ] T05 | D2 | P0 | deps: T01 | LiveKit create room, scoped tokens and explicit agent dispatch proof. **Accept:** real room and participant connect with correct restrictions. `BLOCKED` for live acceptance pending approved LiveKit configuration and operator participant; no credential values in Git.
 - [ ] T06 | D1 | P0 | deps: F04,T05 | Test required user-activated product tab capture and actual media publication; offscreen lifecycle. **Accept:** remote participant sees live designated tab across navigation; document permitted operator assistance or fallback.
 - [ ] T07 | FE | P0 | deps: F05,T05 | Real LiveKit meeting UI, mic/camera controls, screen track and connection states. **Accept:** actual remote audio/video and screen render.
 - [ ] G1 | ALL | P0 | deps: T02,T04,T05,T06,T07 | First integration gate. **Accept:** live media plus actual browser command round-trip on integration machine. If capture blocked, test labeled manual tab-share fallback immediately.

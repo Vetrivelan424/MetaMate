@@ -3,24 +3,24 @@
 Verified implementation checkpoint. Never store secret values. Each owner edits their own section; D2 reconciles integration.
 
 ## Integration snapshot (D2)
-- Last updated UTC: 2026-12-10T22:32:22Z
-- Branch / checkpoint commit: `main` / `773bcc1` (H02 implementation tested but human acceptance unverified; documentation checkpoint follows)
-- Current phase/gate: Phase 3 / H02 implemented-unverified; G1/G2/G3 and H05 remain blocked by unverified D1/FE/live work
-- Remaining time to deadline: approximately 13 hours 58 minutes at checkpoint
-- Current startup/test status: frozen install and local CI pass; 35/35 tests pass. H02 invitation API tests and automated same-room LiveKit Chrome role connection passed. No authorized human employee joined or took over; full demo startup remains unavailable because agent and web workspaces do not exist.
+- Last updated UTC: 2026-12-10T23:11:42Z
+- Branch / checkpoint commit: `main` / `c34f5a7` (F04 and F05 implementation committed; documentation checkpoint follows)
+- Current phase/gate: Phase 1 / F04 and F05 verified; T03 and T07 are next eligible work. H02 remains implemented-unverified pending a human live run.
+- Remaining time to deadline: approximately 13 hours 18 minutes at checkpoint
+- Current startup/test status: pinned install and local CI pass; 35/35 tests pass. Chrome loaded the MV3 extension, named agent worker registered with LiveKit Cloud, OpenAI realtime model metadata returned HTTP 200, and the web overview rendered in Chrome. No browser tools, speech, screen publication or human handover were demonstrated. `start:demo` has not been accepted as a full journey.
 - Shared contract changes / pending PRs: no C02 shared-contract changes; `origin` is configured but no authorized target branch or PR was identified. Do not push `main` by assumption.
-- Next integration gate: G1
-- Exact next action: arrange an authorized employee-operated H02 acceptance run in the original LiveKit room, recording server-side presence and guest-visible joined state; if the expert UI is unavailable, keep H02 unchecked and coordinate FE H04 before retrying
+- Next integration gate: G1 after T03/T04/T06/T07.
+- Exact next action: implement T03 real authorized page inspection, then T04 browser command execution and T06/T07 actual media. The user confirmed an expert device is available for a later H02 acceptance run once the meeting flow exists.
 
 ## D1 — Extension & AI
-- Branch / checkpoint:
-- Current task ID / status: F04 / TODO (after F01)
-- Completed verified IDs / evidence references:
-- Changed files / pending changes:
-- Last actual test command / result:
-- Blockers / required approvals or env NAMES only:
-- Next eligible task / dependency / acceptance check:
-- Exact resume command or action:
+- Branch / checkpoint: `main` / `c34f5a7` (F04 implementation at `e082ef3`; evidence checkpoint follows)
+- Current task ID / status: T03 / IN_PROGRESS preflight; F02 and F04 verified.
+- Completed verified IDs / evidence references: F04 / F04-20261211-01.
+- Changed files / pending changes: committed `apps/agent`, `apps/extension`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`; documentation evidence pending commit.
+- Last actual test command / result: pinned pnpm root CI passed lint, typecheck, 35/35 tests and build; Chrome MV3 load passed; named agent registered with LiveKit Cloud; OpenAI model metadata HTTP 200.
+- Blockers / required approvals or env NAMES only: no F04 blocker. Live speech and tools are not yet tested. `AI_API_KEY`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_AGENT_NAME` are needed at runtime.
+- Next eligible task / dependency / acceptance check: T03 / F04 and F02 verified / inspect real authorized LogiFlow page and exclude secret fields from sanitized snapshots. Intended test: real Chrome page with synthetic login and secret field; validate shared snapshot schema and absence of secrets, then root CI.
+- Exact resume command or action: implement T03 content inspection in the D1 extension, run real Chrome sandbox inspection and root CI, then record evidence.
 
 ## D2 — Backend & Integration
 - Branch / checkpoint: `main` / `773bcc1` (H02 implementation committed; live acceptance pending)
@@ -30,8 +30,8 @@ Verified implementation checkpoint. Never store secret values. Each owner edits 
 - Pending task IDs: H02 live verification (exact next), H05 (depends on H02), D2 portion of H06 (depends on D1 C05), P03/P04 (depend on G3), release/integration tasks (depend on G3/R01), and other owners' D1/FE tasks
 - Changed files / pending changes: H02 code/docs committed in `773bcc1`: `apps/api/{drizzle,src/app.ts,src/database/schema.ts,src/modules/{handover,calendar},src/server.ts,tests/{invitations.integration.test,livekit-live-smoke}.ts}`, `packages/shared/src/{handover,index}.ts`, `docs/API-CONTRACT.md`. Current checkpoint docs: `docs/{EXECUTION-PLAN,HANDOVER,TEST-RESULTS}.md`. No other contributor files were changed.
 - Last actual test command / result: `pnpm run ci` passed lint, strict typecheck, 35/35 tests and build. The updated LiveKit smoke passed real-provider prospect and expert-role automated Chrome connections in one room. Windows/libSQL test cleanup logs an EPERM temp-file warning after assertions pass.
-- Current errors / blockers / required env NAMES only: no current CI errors. H02 human acceptance is blocked: no authorized employee account/device or FE expert meeting UI was present to accept and join. Automated Chrome role connectivity is not a human handover. D1 extension/agent and FE web workspaces are still absent; G1/G2/G3 cannot pass. Role placeholder remains unresolved, so Integration/D2 ownership continues. Git remote `origin` exists; `main` is not an explicitly authorized push target. Environment names for full stack: `NODE_ENV`, `PORT`, `DATABASE_URL`, `PUBLIC_APP_URL`, `ALLOWED_ORIGINS`, `AUTH_SECRET`, `WORKER_PAIRING_SECRET`, `AGENT_SERVICE_SECRET`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_AGENT_NAME`, `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`, `MAX_CONCURRENT_SESSIONS`, `MAX_SESSION_DURATION_SECONDS`, `MAX_BROWSER_ACTIONS`, `MAX_DISCOVERY_STEPS`, `TRANSCRIPT_RETENTION_DAYS`, `VITE_API_URL`, `VITE_LIVEKIT_URL`, `LOGIFLOW_PORT`, `LOGIFLOW_DATABASE_URL`, `LOGIFLOW_DEMO_EMAIL`, `LOGIFLOW_DEMO_PASSWORD`.
-- Next eligible task / dependency / acceptance check: H02 live verification / H01 and C04 verified / an authorized employee accepts an expiring scoped invite and joins the original room while a prospect is present; LiveKit server confirms identity and guest status reflects actual join. No other P0 D2 task is dependency-ready until this or D1 C05/G3 advances.
+- Current errors / blockers / required env NAMES only: no current CI errors. H02 human acceptance remains blocked by the missing FE expert meeting/accept flow; the user has confirmed an expert device is available when that flow is ready. Automated Chrome role connectivity is not a human handover. G1/G2/G3 remain unverified. User assigned all tracks for this session. Git remote `origin` exists; `main` is not an explicitly authorized push target. Runtime environment names remain in `.env.example`; do not store values in Git.
+- Next eligible task / dependency / acceptance check: H02 live verification / H01 and C04 verified / an authorized employee accepts an expiring scoped invite and joins the original room while a prospect is present; LiveKit server confirms identity and guest status reflects actual join. FE H04 and meeting UI must exist for this operator run. No other P0 D2 task is dependency-ready until this or D1 C05/G3 advances.
 - Exact resume command or action: provision/link an authorized employee account outside Git, set internal presence and UTC availability, start a real session with a ready worker, have that employee accept invite and join from a separate device, query `POST /api/v1/invitations/:id/verify-join` and guest invitation status, record sanitized evidence, then mark H02 only if passed; proceed to H05. Ask which branch is authorized before pushing any commit.
 
 ### Task transitions (2026-12-11, Integration/D2)
@@ -51,14 +51,14 @@ Verified implementation checkpoint. Never store secret values. Each owner edits 
 - H02 / D2 / IMPLEMENTED_UNVERIFIED. Implemented in `773bcc1`. CI passed 35/35 and automated Chrome connected prospect and expert-role participants to a real provider room. API invitation tests use provider stand-in; no human employee accepted/joined. Evidence: H02-20261211-code and H02-20261211-live. Keep unchecked. H05 remains dependency-blocked; no unrelated P0 D2 task is eligible until external/other-track state changes.
 
 ## FE — Designer / Frontend
-- Branch / checkpoint:
-- Current task ID / status: F05 / TODO (after F01)
-- Completed verified IDs / evidence references:
-- Changed files / pending changes:
-- Last actual test command / result:
-- Blockers / required approvals or env NAMES only:
-- Next eligible task / dependency / acceptance check:
-- Exact resume command or action:
+- Branch / checkpoint: `main` / `c34f5a7` (F05 implementation committed; evidence checkpoint follows)
+- Current task ID / status: F05 / VERIFIED; T07 next for FE.
+- Completed verified IDs / evidence references: F05 / F05-20261211-01.
+- Changed files / pending changes: committed `apps/web`, `packages/ui`, `pnpm-lock.yaml`; documentation evidence pending commit.
+- Last actual test command / result: root CI passed lint, typecheck, 35/35 tests and build; headless Chrome overview render and Studio navigation passed; screenshot inspected.
+- Blockers / required approvals or env NAMES only: none for F05. Meeting media awaits T07 and real participant testing.
+- Next eligible task / dependency / acceptance check: T07 / F05 and T05 verified / remote audio/video and screen track render with real LiveKit meeting UI.
+- Exact resume command or action: implement T07 in `apps/web` and test two real LiveKit participants with screen publication; record actual media evidence.
 
 ## Decisions / limitations log
 | Date | Owner | Decision or limitation | Impact / next action |

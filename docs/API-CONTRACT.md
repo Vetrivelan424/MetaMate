@@ -52,4 +52,8 @@ The paired worker connects to Socket.IO with handshake `auth: {token,workerId,wo
 
 Guest slugs are bearer grants; issue/resolve responses set `Cache-Control: no-store`. No actual domain ownership proof, guest session start or LiveKit availability is claimed. Register only approved sandbox origins; the extension still requires its own host permission.
 
-The remaining endpoint inventory and purpose remain in `docs/MASTER-PROMPT.md` section 7 until their modules implement concrete request/response schemas. C01 does not claim session allocation, browser policy, LiveKit or calendar endpoints.
+## Implemented internal LiveKit service in T05
+
+`LiveKitRoomService` is server-only and is not yet exposed through a public API route. It creates a session-named room with a four-participant cap, mints 15-minute room-only tokens and explicitly requests the configured named agent dispatch. Prospect/expert tokens may publish microphone/camera; worker tokens may publish screen tracks; all may subscribe but not publish data or administer the room. A participant's presence is checked from LiveKit server state, not from a browser claim. C04 must bind calls to persisted session authorization and allocation before exposing guest/worker/expert token endpoints. A dispatch record proves the request was accepted, not that an agent joined or spoke.
+
+The remaining endpoint inventory and purpose remain in `docs/MASTER-PROMPT.md` section 7 until their modules implement concrete request/response schemas. C01 does not claim session allocation, browser policy or calendar endpoints.

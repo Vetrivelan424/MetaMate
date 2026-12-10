@@ -60,7 +60,7 @@ export class ProductService {
     if (workers.length === 0) reasons.push("No paired worker");
     else if (!workerOnline) reasons.push("Worker offline");
     else if (!workerReady) reasons.push("Worker not ready");
-    reasons.push("Agent dispatch not configured");
+    reasons.push("Agent worker presence not verified");
     reasons.push("Live capture not verified");
     return {
       productId, hasPairedWorker: workers.length > 0, workerOnline, workerReady,
@@ -79,7 +79,7 @@ export class ProductService {
     return { id, productId, slug, expiresAt };
   }
 
-  public async resolveLink(slug: string) {
+  public async getActiveLink(slug: string) {
     if (slug.length !== 43 || !/^[A-Za-z0-9_-]+$/.test(slug)) {
       throw new ProductError("NOT_FOUND", "Demo link not found");
     }
@@ -89,6 +89,11 @@ export class ProductService {
     if (!link || link.expiresAt <= new Date().toISOString()) {
       throw new ProductError("NOT_FOUND", "Demo link not found");
     }
+    return link;
+  }
+
+  public async resolveLink(slug: string) {
+    const link = await this.getActiveLink(slug);
     const product = await this.get(link.workspaceId, link.productId);
     return {
       productId: product.id,

@@ -54,6 +54,16 @@ Guest slugs are bearer grants; issue/resolve responses set `Cache-Control: no-st
 
 ## Implemented internal LiveKit service in T05
 
-`LiveKitRoomService` is server-only and is not yet exposed through a public API route. It creates a session-named room with a four-participant cap, mints 15-minute room-only tokens and explicitly requests the configured named agent dispatch. Prospect/expert tokens may publish microphone/camera; worker tokens may publish screen tracks; all may subscribe but not publish data or administer the room. A participant's presence is checked from LiveKit server state, not from a browser claim. C04 must bind calls to persisted session authorization and allocation before exposing guest/worker/expert token endpoints. A dispatch record proves the request was accepted, not that an agent joined or spoke.
+`LiveKitRoomService` is server-only; C04 exposes only its authorized guest/worker flows through the API. It creates a session-named room with a four-participant cap, mints 15-minute room-only tokens and explicitly requests the configured named agent dispatch. Prospect/expert tokens may publish microphone/camera; worker tokens may publish screen tracks; all may subscribe but not publish data or administer the room. A participant's presence is checked from LiveKit server state, not from a browser claim. A dispatch record proves the request was accepted, not that an agent joined or spoke.
+
+## Implemented in C04
+
+| Method | Path | Authentication | Behavior |
+|---|---|---|---|
+| POST | `/api/v1/sessions` | active guest demo-link slug in body | Requires explicit `consent:true` and a UUID `participantId`; atomically reserves one live-leased ready worker, persists a `preparing` session, provisions one room and dispatch request, assigns the worker socket, then returns session/room IDs and prospect token. No `live` state is claimed. A competing start returns `409`. |
+| GET | `/api/v1/sessions/:id` | active guest slug as bearer token | Returns only a session bound to that exact demo link, including truthful state. |
+| POST | `/api/v1/sessions/:id/token` | active guest slug in body for `role:prospect`; paired worker bearer token for `role:worker` | Issues only a token for the persisted session room and matching participant role. Worker ID and workspace must match the paired credential and session assignment. Expert issuance awaits H02 invite acceptance. |
+
+All session/token responses set `Cache-Control: no-store`. Server startup leaves the session routes unavailable (`409`) if all four LiveKit configuration values are not supplied; no fake room is used. On room/dispatch/gateway preparation failure the session is recorded as failed and a still-leased reserved worker is released. Worker heartbeat cannot overwrite a server-held reservation with `ready` or `idle`. C04 does not assert capture readiness, agent voice or a `live` transition; these require T06/C05 and actual media evidence.
 
 The remaining endpoint inventory and purpose remain in `docs/MASTER-PROMPT.md` section 7 until their modules implement concrete request/response schemas. C01 does not claim session allocation, browser policy or calendar endpoints.

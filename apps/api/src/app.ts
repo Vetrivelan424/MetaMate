@@ -16,12 +16,25 @@ import type { Database } from "./database/client.js";
 import { AuthError, AuthService } from "./modules/auth/auth-service.js";
 import { WorkerError, WorkerService } from "./modules/workers/worker-service.js";
 import { ProductError, ProductService } from "./modules/products/product-service.js";
+import { SessionError, SessionService } from "./modules/sessions/session-service.js";
 
 const loginSchema = z.strictObject({
   workspaceId: z.string().min(1).max(128),
   email: z.email(),
   password: z.string().min(12).max(256),
 });
+const startSessionSchema = z.strictObject({
+  slug: z.string().min(1).max(128),
+  participantId: z.uuid(),
+  consent: z.literal(true),
+});
+const prospectTokenSchema = z.strictObject({
+  role: z.literal("prospect"), slug: z.string().min(1).max(128), participantId: z.uuid(),
+});
+const workerTokenSchema = z.strictObject({
+  role: z.literal("worker"), workspaceId: z.string().min(1), workerId: z.uuid(),
+});
+const sessionTokenSchema = z.discriminatedUnion("role", [prospectTokenSchema, workerTokenSchema]);
 
 const bearerToken = (authorization: string | undefined): string => {
   if (!authorization?.startsWith("Bearer ")) {
@@ -42,10 +55,11 @@ const publicErrorCode = (error: unknown): ApiErrorCode => {
   }
   if (error instanceof WorkerError) return error.code;
   if (error instanceof ProductError) return error.code;
+  if (error instanceof SessionError) return error.code;
   return "INTERNAL_ERROR";
 };
 
-export const createApp = (db: Database) => {
+export const createApp = (db: Database, sessions?: SessionService) => {
   const app = express();
   const auth = new AuthService(db);
   const workers = new WorkerService(db, auth);
@@ -155,6 +169,43 @@ export const createApp = (db: Database) => {
       const id = identifierSchema.parse(request.params.id);
       await products.revokeLink(principal.workspaceId, id);
       response.json({ success: true, data: { revoked: true } });
+    } catch (error) { next(error); }
+  });
+
+  app.post("/api/v1/sessions", async (request, response, next) => {
+    try {
+      if (!sessions) throw new SessionError("INVALID_STATE", "Live demo service unavailable");
+      const input = startSessionSchema.parse(request.body);
+      response.set("Cache-Control", "no-store");
+      response.status(201).json({ success: true, data: await sessions.start(input.slug, input.participantId) });
+    } catch (error) { next(error); }
+  });
+
+  app.get("/api/v1/sessions/:id", async (request, response, next) => {
+    try {
+      if (!sessions) throw new SessionError("INVALID_STATE", "Live demo service unavailable");
+      const id = identifierSchema.parse(request.params.id);
+      const slug = bearerToken(request.header("authorization"));
+      response.set("Cache-Control", "no-store");
+      response.json({ success: true, data: await sessions.guestStatus(id, slug) });
+    } catch (error) { next(error); }
+  });
+
+  app.post("/api/v1/sessions/:id/token", async (request, response, next) => {
+    try {
+      if (!sessions) throw new SessionError("INVALID_STATE", "Live demo service unavailable");
+      const id = identifierSchema.parse(request.params.id);
+      const input = sessionTokenSchema.parse(request.body);
+      let token: string;
+      if (input.role === "prospect") {
+        token = await sessions.prospectToken(id, input.slug, input.participantId);
+      } else {
+        const workerToken = bearerToken(request.header("authorization"));
+        await workers.authenticate(workerToken, input.workerId, input.workspaceId);
+        token = await sessions.workerToken(id, input.workspaceId, input.workerId);
+      }
+      response.set("Cache-Control", "no-store");
+      response.json({ success: true, data: { token } });
     } catch (error) { next(error); }
   });
 

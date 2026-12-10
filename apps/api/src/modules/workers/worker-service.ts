@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import type { WorkerPairingRequest, WorkerPairingResponse, WorkerState } from "@metamate/shared";
 
@@ -65,7 +65,9 @@ export class WorkerService {
     const now = new Date();
     const leaseExpiresAt = new Date(now.getTime() + WORKER_LEASE_MS).toISOString();
     await this.db.update(browserWorkers).set({
-      state,
+      state: state === "idle" || state === "ready"
+        ? sql`CASE WHEN ${browserWorkers.state} IN ('reserved', 'busy', 'resetting') THEN ${browserWorkers.state} ELSE ${state} END`
+        : state,
       lastHeartbeatAt: now.toISOString(),
       leaseExpiresAt,
     }).where(eq(browserWorkers.id, workerId)).run();

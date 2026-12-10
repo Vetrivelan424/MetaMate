@@ -16,6 +16,7 @@ export const loadLiveKitConfig = (environment: NodeJS.ProcessEnv): LiveKitConfig
 export interface LiveKitGateway {
   room: {
     createRoom(options: { name: string; emptyTimeout: number; maxParticipants: number }): Promise<{ name: string }>;
+    deleteRoom(roomName: string): Promise<void>;
     listParticipants(roomName: string): Promise<{ identity: string }[]>;
   };
   agentDispatch: {
@@ -43,6 +44,10 @@ export class LiveKitRoomService {
     const room = await this.gateway.room.createRoom({ name, emptyTimeout: 10 * 60, maxParticipants: 4 });
     if (room.name !== name) throw new Error("LiveKit room name mismatch");
     return name;
+  }
+
+  async deleteRoom(roomName: string): Promise<void> {
+    await this.gateway.room.deleteRoom(roomName);
   }
 
   async participantToken(roomName: string, role: ParticipantRole, participantId: string): Promise<string> {

@@ -23,6 +23,7 @@ const gateway = () => {
         roomCalls.push(options);
         return Promise.resolve({ name: options.name });
       },
+      deleteRoom: () => Promise.resolve(),
       listParticipants: () => Promise.resolve([{ identity: "prospect:connected" }]),
     },
     agentDispatch: {

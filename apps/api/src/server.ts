@@ -7,6 +7,9 @@ import { loadApiConfig } from "./config/env.js";
 import { createDatabase } from "./database/client.js";
 import { runMigrations } from "./database/migrate.js";
 import { seedFictionalWorkspace } from "./database/seed.js";
+import { LiveKitRoomService, loadLiveKitConfig } from "./modules/livekit/room-service.js";
+import { ProductService } from "./modules/products/product-service.js";
+import { SessionService } from "./modules/sessions/session-service.js";
 import { WorkerGateway } from "./realtime/worker-gateway.js";
 
 const config = loadApiConfig(process.env);
@@ -17,9 +20,20 @@ if (databasePath !== ":memory:") {
 const database = createDatabase(databasePath);
 await runMigrations(database.db);
 await seedFictionalWorkspace(database.db);
-const { app, workers } = createApp(database.db);
+const workerGatewayRef: { current?: WorkerGateway } = {};
+const hasLiveKitConfiguration = ["LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET", "LIVEKIT_AGENT_NAME"]
+  .every((name) => Boolean(process.env[name]));
+const rooms = hasLiveKitConfiguration ? new LiveKitRoomService(loadLiveKitConfig(process.env)) : undefined;
+const sessions = rooms ? new SessionService(database.db, new ProductService(database.db), rooms, {
+  assignSession: (workspaceId, workerId, sessionId, productId, roomName) => {
+    if (!workerGatewayRef.current) throw new Error("Worker gateway unavailable");
+    workerGatewayRef.current.assignSession(workspaceId, workerId, sessionId, productId, roomName);
+  },
+}) : undefined;
+const { app, workers } = createApp(database.db, sessions);
 const httpServer = createServer(app);
 const workerGateway = new WorkerGateway(httpServer, workers, config.allowedOrigins);
+workerGatewayRef.current = workerGateway;
 
 httpServer.listen(config.port, () => {
   console.log(`MetaMate API listening on port ${String(config.port)}`);

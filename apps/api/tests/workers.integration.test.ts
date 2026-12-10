@@ -12,6 +12,9 @@ import { createApp } from "../src/app.js";
 import { createDatabase } from "../src/database/client.js";
 import { runMigrations } from "../src/database/migrate.js";
 import { FICTIONAL_WORKSPACE_ID, seedFictionalWorkspace } from "../src/database/seed.js";
+import { LiveKitRoomService } from "../src/modules/livekit/room-service.js";
+import { ProductService } from "../src/modules/products/product-service.js";
+import { SessionService } from "../src/modules/sessions/session-service.js";
 import { WorkerGateway } from "../src/realtime/worker-gateway.js";
 
 type DatabaseHandle = ReturnType<typeof createDatabase>;
@@ -124,7 +127,12 @@ describe("T02 worker pairing and authenticated command transport", () => {
     expect(Date.parse(heartbeat.leaseExpiresAt)).toBeGreaterThan(Date.now());
 
     const sessionId = "session_test";
-    gateway.assignSession(paired.workspaceId, paired.workerId, sessionId);
+    const assigned = new Promise<unknown>((resolve) => { client?.once("session:assigned", resolve); });
+    gateway.assignSession(paired.workspaceId, paired.workerId, sessionId, productId, "metamate-session_test");
+    expect(await assigned).toMatchObject({
+      type: "session:assigned", sessionId,
+      payload: { workerId: paired.workerId, productId, roomName: "metamate-session_test" },
+    });
     const command: BrowserCommand = {
       action: "observe", sessionId, workerId: paired.workerId,
       commandId: randomUUID(), snapshotId: "snapshot_test", timeoutMs: 1_000,
@@ -167,5 +175,36 @@ describe("T02 worker pairing and authenticated command transport", () => {
     expect(afterTimeout.ok).toBe(false);
     await expect(gateway.execute("workspace_other", { ...command, commandId: randomUUID() }))
       .rejects.toThrow("scope unavailable");
+  });
+
+  it("assigns a persisted session to the real socket once and rejects a competing start", async () => {
+    const paired = await pair(app, adminToken);
+    client = connect(server, { token: paired.token, workerId: paired.workerId, workspaceId: paired.workspaceId });
+    await connected(client);
+    const heartbeat = await client.timeout(2_000).emitWithAck("worker:heartbeat", event(
+      "worker:heartbeat", paired.workspaceId, { workerId: paired.workerId, state: "ready" },
+    )) as { ok: boolean };
+    expect(heartbeat.ok).toBe(true);
+
+    const products = new ProductService(database.db);
+    const link = await products.createLink(FICTIONAL_WORKSPACE_ID, productId);
+    const rooms: Pick<LiveKitRoomService, "createRoom" | "deleteRoom" | "dispatchAgent" | "participantToken"> = {
+      createRoom: (sessionId) => Promise.resolve(`metamate-${sessionId}`),
+      deleteRoom: () => Promise.resolve(),
+      dispatchAgent: () => Promise.resolve("dispatch-local"),
+      participantToken: () => Promise.resolve("test-only-token"),
+    };
+    const sessions = new SessionService(database.db, products, rooms, gateway);
+    const sessionApp = createApp(database.db, sessions).app;
+    const assigned = new Promise<unknown>((resolve) => { client?.once("session:assigned", resolve); });
+    const starts = await Promise.all([
+      request(sessionApp).post("/api/v1/sessions").send({ slug: link.slug, participantId: randomUUID(), consent: true }),
+      request(sessionApp).post("/api/v1/sessions").send({ slug: link.slug, participantId: randomUUID(), consent: true }),
+    ]);
+    expect(starts.map((response) => response.status).sort()).toEqual([201, 409]);
+    const eventPayload = await assigned;
+    expect(eventPayload).toMatchObject({
+      type: "session:assigned", payload: { workerId: paired.workerId, productId },
+    });
   });
 });

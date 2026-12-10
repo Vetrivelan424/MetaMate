@@ -172,3 +172,24 @@ export const demoLinks = sqliteTable(
     index("demo_links_workspace_product_idx").on(table.workspaceId, table.productId),
   ],
 );
+
+export const demoSessions = sqliteTable(
+  "demo_sessions",
+  {
+    id: text("id").primaryKey(),
+    workspaceId: text("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+    productId: text("product_id").notNull().references(() => products.id),
+    linkId: text("link_id").notNull().references(() => demoLinks.id),
+    workerId: text("worker_id").notNull().references(() => browserWorkers.id),
+    roomName: text("room_name").notNull(),
+    state: text("state", { enum: ["preparing", "live", "completing", "completed", "failed", "cancelled"] })
+      .notNull().default("preparing"),
+    failureCode: text("failure_code"),
+    createdAt,
+  },
+  (table) => [
+    uniqueIndex("demo_sessions_room_name_unique").on(table.roomName),
+    index("demo_sessions_workspace_product_idx").on(table.workspaceId, table.productId),
+    index("demo_sessions_worker_state_idx").on(table.workerId, table.state),
+  ],
+);

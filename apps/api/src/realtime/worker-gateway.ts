@@ -137,13 +137,17 @@ export class WorkerGateway {
     pending.resolve(result);
   }
 
-  public assignSession(workspaceId: string, workerId: string, sessionId: string): void {
+  public assignSession(workspaceId: string, workerId: string, sessionId: string, productId: string, roomName: string): void {
     const connection = this.connections.get(workerId);
-    if (!connection || connection.workspaceId !== workspaceId || connection.leaseExpiresAt <= Date.now()) {
+    if (!connection || connection.workspaceId !== workspaceId || connection.productId !== productId || connection.leaseExpiresAt <= Date.now()) {
       throw new Error("Worker unavailable");
     }
     if (connection.sessionId && connection.sessionId !== sessionId) throw new Error("Worker already assigned");
     connection.sessionId = sessionId;
+    connection.socket.emit("session:assigned", apiToWorkerEventSchema.parse({
+      type: "session:assigned", eventId: randomUUID(), timestamp: new Date().toISOString(),
+      workspaceId, sessionId, payload: { workerId, productId, roomName },
+    }));
   }
 
   public execute(workspaceId: string, rawCommand: BrowserCommand): Promise<BrowserResult> {

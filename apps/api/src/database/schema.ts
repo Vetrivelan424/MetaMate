@@ -114,3 +114,22 @@ export const servicePrincipals = sqliteTable(
     index("service_principals_workspace_idx").on(table.workspaceId),
   ],
 );
+
+export const browserWorkers = sqliteTable(
+  "browser_workers",
+  {
+    id: text("id").primaryKey(),
+    workspaceId: text("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+    productId: text("product_id").notNull(),
+    authorizedOrigin: text("authorized_origin").notNull(),
+    servicePrincipalId: text("service_principal_id").notNull().references(() => servicePrincipals.id),
+    state: text("state", { enum: ["offline", "idle", "reserved", "authenticating", "ready", "busy", "resetting", "error"] }).notNull().default("offline"),
+    leaseExpiresAt: text("lease_expires_at"),
+    lastHeartbeatAt: text("last_heartbeat_at"),
+    createdAt,
+  },
+  (table) => [
+    index("browser_workers_workspace_idx").on(table.workspaceId),
+    uniqueIndex("browser_workers_principal_unique").on(table.servicePrincipalId),
+  ],
+);

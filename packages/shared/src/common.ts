@@ -13,6 +13,12 @@ export const authorizedOriginSchema = z
   .max(512)
   .refine((value) => new URL(value).origin === value, {
     message: "Expected an origin without a path, query, or fragment",
+  })
+  .refine((value) => {
+    const url = new URL(value);
+    return url.protocol === "https:" || (url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname));
+  }, {
+    message: "Expected HTTPS or a local HTTP origin",
   });
 
 export const participantRoleSchema = z.enum([

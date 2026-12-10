@@ -3,10 +3,12 @@ import { randomUUID } from "node:crypto";
 import express from "express";
 import { z } from "zod";
 
+import { workerPairingRequestSchema, workerPairingResponseSchema } from "@metamate/shared";
 import type { ApiErrorCode, ApiResponse } from "@metamate/shared";
 
 import type { Database } from "./database/client.js";
 import { AuthError, AuthService } from "./modules/auth/auth-service.js";
+import { WorkerError, WorkerService } from "./modules/workers/worker-service.js";
 
 const loginSchema = z.strictObject({
   workspaceId: z.string().min(1).max(128),
@@ -31,12 +33,14 @@ const publicErrorCode = (error: unknown): ApiErrorCode => {
     if (error.code === "FORBIDDEN") return "FORBIDDEN";
     return "AUTHENTICATION_REQUIRED";
   }
+  if (error instanceof WorkerError) return error.code;
   return "INTERNAL_ERROR";
 };
 
 export const createApp = (db: Database) => {
   const app = express();
   const auth = new AuthService(db);
+  const workers = new WorkerService(db, auth);
   app.disable("x-powered-by");
   app.use(express.json({ limit: "64kb" }));
 
@@ -76,6 +80,21 @@ export const createApp = (db: Database) => {
     }
   });
 
+  app.post("/api/v1/workers/pair", async (request, response, next) => {
+    try {
+      const principal = await auth.authenticateBearer(bearerToken(request.header("authorization")));
+      if (principal.kind !== "user" || principal.role !== "admin") {
+        throw new AuthError("FORBIDDEN", "Administrator access required");
+      }
+      const input = workerPairingRequestSchema.parse(request.body);
+      const paired = await workers.pair(principal.workspaceId, input);
+      response.set("Cache-Control", "no-store");
+      response.status(201).json({ success: true, data: workerPairingResponseSchema.parse(paired) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   app.use((error: unknown, _request: express.Request, response: express.Response, next: express.NextFunction) => {
     void next;
     const code = publicErrorCode(error);
@@ -84,11 +103,15 @@ export const createApp = (db: Database) => {
         ? 400
         : code === "FORBIDDEN"
           ? 403
+          : code === "NOT_FOUND"
+            ? 404
+            : code === "INVALID_STATE" || code === "WORKER_UNAVAILABLE"
+              ? 409
           : code === "INTERNAL_ERROR"
             ? 500
             : 401;
     const message =
-      error instanceof AuthError || error instanceof z.ZodError
+      error instanceof AuthError || error instanceof WorkerError || error instanceof z.ZodError
         ? error.message
         : "An internal error occurred";
     const body: ApiResponse<never> = {
@@ -98,5 +121,5 @@ export const createApp = (db: Database) => {
     response.status(status).json(body);
   });
 
-  return { app, auth };
+  return { app, auth, workers };
 };

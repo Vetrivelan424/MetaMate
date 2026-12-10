@@ -1,6 +1,23 @@
 import { z } from "zod";
 
-import { identifierSchema } from "./common.js";
+import { authorizedOriginSchema, identifierSchema, utcTimestampSchema } from "./common.js";
+
+export const workerPairingRequestSchema = z.strictObject({
+  productId: identifierSchema,
+  authorizedOrigin: authorizedOriginSchema,
+});
+
+export const workerPairingResponseSchema = z.strictObject({
+  workerId: identifierSchema,
+  workspaceId: identifierSchema,
+  productId: identifierSchema,
+  authorizedOrigin: authorizedOriginSchema,
+  token: z.string().min(1),
+  expiresAt: utcTimestampSchema,
+});
+
+export type WorkerPairingRequest = z.infer<typeof workerPairingRequestSchema>;
+export type WorkerPairingResponse = z.infer<typeof workerPairingResponseSchema>;
 
 export const apiErrorCodeSchema = z.enum([
   "AUTHENTICATION_REQUIRED",

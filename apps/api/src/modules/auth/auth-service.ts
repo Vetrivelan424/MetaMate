@@ -228,11 +228,11 @@ export const assertWorkspaceAccess = (
   }
 };
 
-export const assertServiceScope = (
+export function assertServiceScope(
   principal: AuthPrincipal,
   requiredScope: string,
-): void => {
+): asserts principal is ServicePrincipal {
   if (principal.kind !== "service" || !principal.scopes.includes(requiredScope)) {
     throw new AuthError("FORBIDDEN", "Required service scope is missing");
   }
-};
+}

@@ -12,8 +12,8 @@
   "scripts": {
     "dev": "pnpm --parallel --recursive --if-present run dev",
     "lint": "eslint eslint.config.mjs scripts --max-warnings 0 && pnpm --recursive --if-present run lint",
-    "typecheck": "pnpm --recursive --if-present run typecheck",
-    "test": "pnpm --recursive --if-present run test",
+    "typecheck": "pnpm --filter @metamate/shared run build && pnpm --recursive --if-present run typecheck",
+    "test": "pnpm --filter @metamate/shared run build && pnpm --recursive --if-present run test",
     "build": "pnpm --recursive --if-present run build",
     "ci": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "seed:demo": "node scripts/seed-demo.mjs",

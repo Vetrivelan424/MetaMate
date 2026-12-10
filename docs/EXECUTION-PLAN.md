@@ -11,7 +11,7 @@ All boxes start unchecked because the repository has not been inspected. This is
 ## Phase 0 — shared foundation (H0–1)
 - [x] F01 | D2 | P0 | deps: none | Inspect existing repo; create/reconcile workspace, lockfile, shared configs, env example and gitignore. **Accept:** dependency install and baseline checks run; failures documented. `VERIFIED` (F01-20261210-01).
 - [x] F02 | D2 | P0 | deps: F01 | Define shared Zod schemas, API/socket contracts, lifecycle states and module boundaries. **Accept:** all modules import contracts and schema tests pass. `VERIFIED` (F02-20261210-01; `@metamate/shared` is the only implemented module so far).
-- [ ] F03 | D2 | P0 | deps: F01 | Set root scripts, CI, private branches/PR workflow; document startup. **Accept:** CI or local equivalent executes.
+- [x] F03 | D2 | P0 | deps: F01 | Set root scripts, CI, private branches/PR workflow; document startup. **Accept:** CI or local equivalent executes. `VERIFIED` locally (F03-20261210-01); hosted settings remain unverified without a remote.
 - [ ] F04 | D1 | P0 | deps: F01 | Scaffold MV3 extension and agent; verify approved provider credentials and SDK support. **Accept:** extension builds/loads, agent starter boots or exact credential blocker logged.
 - [ ] F05 | FE | P0 | deps: F01 | Scaffold React/Vite, design tokens, routes and reusable components. **Accept:** production build and first screen render.
 

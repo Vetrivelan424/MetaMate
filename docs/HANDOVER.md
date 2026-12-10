@@ -4,7 +4,7 @@ Initial template — no repository inspected or development verified. Update aft
 
 ## Integration snapshot (D2)
 - Last updated UTC: 2026-12-10T20:10:34Z
-- Branch / checkpoint commit: `main` / `69c6a4c`; T01 checkpoint pending commit
+- Branch / checkpoint commit: `main` / `008054c` (verified T01 implementation; this metadata update follows)
 - Current phase/gate: Phase 1 / T01 verified; T02 next
 - Remaining time to deadline: approximately 16 hours 50 minutes at checkpoint
 - Current startup/test status: frozen install and local CI pass; 15/15 tests pass. Built API starts and `/health` responds. Full demo startup remains unavailable because agent, web and demo-product workspaces do not exist.
@@ -23,7 +23,7 @@ Initial template — no repository inspected or development verified. Update aft
 - Exact resume command or action:
 
 ## D2 — Backend & Integration
-- Branch / checkpoint: `main` / `69c6a4c`; T01 checkpoint pending commit
+- Branch / checkpoint: `main` / `008054c` (verified T01 implementation)
 - Current task ID / status: T01 / VERIFIED
 - Completed verified IDs / evidence references: F01 / F01-20261210-01; F02 / F02-20261210-01; F03 / F03-20261210-01; T01 / T01-20261210-01
 - Partially implemented task IDs: none

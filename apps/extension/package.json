@@ -6,6 +6,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "browser:smoke": "node scripts/load-smoke.mjs",
+    "snapshot:smoke": "node scripts/snapshot-smoke.mjs",
     "lint": "eslint src --max-warnings 0",
     "typecheck": "tsc --noEmit --project tsconfig.json"
   },

@@ -16,4 +16,14 @@ await build({
   sourcemap: false,
   minify: false,
 });
+await build({
+  entryPoints: [fileURLToPath(new URL("../src/content/index.ts", import.meta.url))],
+  outfile: fileURLToPath(new URL("../dist/content.js", import.meta.url)),
+  bundle: true,
+  format: "iife",
+  platform: "browser",
+  target: "chrome120",
+  sourcemap: false,
+  minify: false,
+});
 await copyFile(new URL("manifest.json", extensionRoot), new URL("dist/manifest.json", extensionRoot));

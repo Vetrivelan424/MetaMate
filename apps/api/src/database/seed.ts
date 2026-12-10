@@ -22,7 +22,7 @@ export const seedFictionalWorkspace = async (db: Database): Promise<void> => {
       displayName: "Ava Patel",
       email: "ava.patel@example.test",
       expertiseJson: JSON.stringify(["product", "operations"]),
-      presence: "available",
+      presence: "offline",
     })
     .onConflictDoNothing()
     .run();

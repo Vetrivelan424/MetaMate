@@ -5,8 +5,12 @@ import { z } from "zod";
 
 import {
   demoLinkCreateSchema,
+  expertSearchSchema,
   identifierSchema,
+  presenceUpdateSchema,
   productRegistrationSchema,
+  setAvailabilitySchema,
+  expertiseSchema,
   workerPairingRequestSchema,
   workerPairingResponseSchema,
 } from "@metamate/shared";
@@ -14,6 +18,7 @@ import type { ApiErrorCode, ApiResponse } from "@metamate/shared";
 
 import type { Database } from "./database/client.js";
 import { AuthError, AuthService } from "./modules/auth/auth-service.js";
+import { ExpertError, ExpertService } from "./modules/calendar/expert-service.js";
 import { WorkerError, WorkerService } from "./modules/workers/worker-service.js";
 import { ProductError, ProductService } from "./modules/products/product-service.js";
 import { SessionError, SessionService } from "./modules/sessions/session-service.js";
@@ -56,6 +61,7 @@ const publicErrorCode = (error: unknown): ApiErrorCode => {
   if (error instanceof WorkerError) return error.code;
   if (error instanceof ProductError) return error.code;
   if (error instanceof SessionError) return error.code;
+  if (error instanceof ExpertError) return error.code;
   return "INTERNAL_ERROR";
 };
 
@@ -64,6 +70,7 @@ export const createApp = (db: Database, sessions?: SessionService) => {
   const auth = new AuthService(db);
   const workers = new WorkerService(db, auth);
   const products = new ProductService(db);
+  const experts = new ExpertService(db);
   const admin = async (authorization: string | undefined) => {
     const principal = await auth.authenticateBearer(bearerToken(authorization));
     if (principal.kind !== "user" || principal.role !== "admin") {
@@ -209,6 +216,55 @@ export const createApp = (db: Database, sessions?: SessionService) => {
     } catch (error) { next(error); }
   });
 
+  app.get("/api/v1/employees", async (request, response, next) => {
+    try {
+      const principal = await admin(request.header("authorization"));
+      response.json({ success: true, data: await experts.listEmployees(principal.workspaceId) });
+    } catch (error) { next(error); }
+  });
+
+  app.patch("/api/v1/employees/:id/presence", async (request, response, next) => {
+    try {
+      const principal = await admin(request.header("authorization"));
+      const id = identifierSchema.parse(request.params.id);
+      const input = presenceUpdateSchema.parse(request.body);
+      response.json({ success: true, data: await experts.setPresence(principal.workspaceId, id, input.presence) });
+    } catch (error) { next(error); }
+  });
+
+  app.put("/api/v1/employees/:id/availability", async (request, response, next) => {
+    try {
+      const principal = await admin(request.header("authorization"));
+      const id = identifierSchema.parse(request.params.id);
+      const input = setAvailabilitySchema.parse(request.body);
+      response.json({ success: true, data: await experts.setAvailability(principal.workspaceId, id, input.windows) });
+    } catch (error) { next(error); }
+  });
+
+  app.get("/api/v1/experts/available", async (request, response, next) => {
+    try {
+      const principal = await admin(request.header("authorization"));
+      const query = expertSearchSchema.parse(request.query);
+      response.json({ success: true, data: {
+        experts: await experts.available(principal.workspaceId, query),
+      } });
+    } catch (error) { next(error); }
+  });
+
+  app.get("/api/v1/calendar/slots", async (request, response, next) => {
+    try {
+      const principal = await admin(request.header("authorization"));
+      const query = z.strictObject({
+        expertise: expertiseSchema,
+        fromUtc: z.iso.datetime({ offset: false }),
+        toUtc: z.iso.datetime({ offset: false }),
+      }).parse(request.query);
+      response.json({ success: true, data: await experts.slots(
+        principal.workspaceId, query.expertise, query.fromUtc, query.toUtc,
+      ) });
+    } catch (error) { next(error); }
+  });
+
   app.use((error: unknown, _request: express.Request, response: express.Response, next: express.NextFunction) => {
     void next;
     const code = publicErrorCode(error);
@@ -235,5 +291,5 @@ export const createApp = (db: Database, sessions?: SessionService) => {
     response.status(status).json(body);
   });
 
-  return { app, auth, workers, products };
+  return { app, auth, workers, products, experts };
 };

@@ -66,4 +66,16 @@ Guest slugs are bearer grants; issue/resolve responses set `Cache-Control: no-st
 
 All session/token responses set `Cache-Control: no-store`. Server startup leaves the session routes unavailable (`409`) if all four LiveKit configuration values are not supplied; no fake room is used. On room/dispatch/gateway preparation failure the session is recorded as failed and a still-leased reserved worker is released. Worker heartbeat cannot overwrite a server-held reservation with `ready` or `idle`. C04 does not assert capture readiness, agent voice or a `live` transition; these require T06/C05 and actual media evidence.
 
+## Implemented in H01
+
+| Method | Path | Authentication | Behavior |
+|---|---|---|---|
+| GET | `/api/v1/employees` | admin bearer | Lists only employees in the authenticated workspace with stored expertise and presence. |
+| PATCH | `/api/v1/employees/:id/presence` | admin bearer | Sets internal presence to `offline`, `available` or `busy`; cross-workspace ID returns `404`. |
+| PUT | `/api/v1/employees/:id/availability` | admin bearer | Replaces persisted UTC availability windows; invalid or overlapping windows are rejected. |
+| GET | `/api/v1/experts/available` | admin bearer | Requires `expertise`, `startUtc`, `endUtc`; returns only matching, present employees whose stored window covers the interval and has no overlapping confirmed booking. |
+| GET | `/api/v1/calendar/slots` | admin bearer | Requires `expertise`, `fromUtc`, `toUtc`; returns up to 20 real 30-minute internal-calendar slots within a maximum seven-day query range, excluding confirmed booking conflicts. |
+
+This is an internal persisted calendar, not Google/Microsoft availability. A newly seeded fictional employee starts `offline`; an operator must explicitly configure presence and UTC windows before the expert can be offered. H02/H05 add invitation and transactional booking workflows; current slot results are advisory until a booking is confirmed.
+
 The remaining endpoint inventory and purpose remain in `docs/MASTER-PROMPT.md` section 7 until their modules implement concrete request/response schemas. C01 does not claim session allocation, browser policy or calendar endpoints.

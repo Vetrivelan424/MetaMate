@@ -74,6 +74,33 @@ export const employees = sqliteTable(
   ],
 );
 
+export const employeeAvailability = sqliteTable(
+  "employee_availability",
+  {
+    id: text("id").primaryKey(),
+    workspaceId: text("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+    employeeId: text("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+    startUtc: text("start_utc").notNull(),
+    endUtc: text("end_utc").notNull(),
+    createdAt,
+  },
+  (table) => [index("employee_availability_employee_time_idx").on(table.employeeId, table.startUtc, table.endUtc)],
+);
+
+export const calendarBookings = sqliteTable(
+  "calendar_bookings",
+  {
+    id: text("id").primaryKey(),
+    workspaceId: text("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+    employeeId: text("employee_id").notNull().references(() => employees.id),
+    startUtc: text("start_utc").notNull(),
+    endUtc: text("end_utc").notNull(),
+    state: text("state", { enum: ["confirmed", "cancelled"] }).notNull().default("confirmed"),
+    createdAt,
+  },
+  (table) => [index("calendar_bookings_employee_time_idx").on(table.employeeId, table.startUtc, table.endUtc)],
+);
+
 export const authSessions = sqliteTable(
   "auth_sessions",
   {

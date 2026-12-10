@@ -13,14 +13,14 @@ Verified implementation checkpoint. Never store secret values. Each owner edits 
 - Exact next action: implement T03 real authorized page inspection, then T04 browser command execution and T06/T07 actual media. The user confirmed an expert device is available for a later H02 acceptance run once the meeting flow exists.
 
 ## D1 — Extension & AI
-- Branch / checkpoint: `main` / `c34f5a7` (F04 implementation at `e082ef3`; evidence checkpoint follows)
-- Current task ID / status: T03 / IN_PROGRESS preflight; F02 and F04 verified.
-- Completed verified IDs / evidence references: F04 / F04-20261211-01.
-- Changed files / pending changes: committed `apps/agent`, `apps/extension`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`; documentation evidence pending commit.
-- Last actual test command / result: pinned pnpm root CI passed lint, typecheck, 35/35 tests and build; Chrome MV3 load passed; named agent registered with LiveKit Cloud; OpenAI model metadata HTTP 200.
+- Branch / checkpoint: `main` / `2ff0df9` (T03 implementation committed; evidence checkpoint follows)
+- Current task ID / status: T04 / IN_PROGRESS preflight; T02 and T03 verified.
+- Completed verified IDs / evidence references: F04 / F04-20261211-01; T03 / T03-20261211-01.
+- Changed files / pending changes: committed `apps/extension` T03 snapshot/content script and smoke; documentation evidence pending commit.
+- Last actual test command / result: T03 Chrome smoke passed on actual seeded LogiFlow login/shipments; root CI passed lint, typecheck, 35/35 tests and build.
 - Blockers / required approvals or env NAMES only: no F04 blocker. Live speech and tools are not yet tested. `AI_API_KEY`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_AGENT_NAME` are needed at runtime.
-- Next eligible task / dependency / acceptance check: T03 / F04 and F02 verified / inspect real authorized LogiFlow page and exclude secret fields from sanitized snapshots. Intended test: real Chrome page with synthetic login and secret field; validate shared snapshot schema and absence of secrets, then root CI.
-- Exact resume command or action: implement T03 content inspection in the D1 extension, run real Chrome sandbox inspection and root CI, then record evidence.
+- Next eligible task / dependency / acceptance check: T04 / T02 and T03 verified / execute read-only click, scroll, select and navigate with fresh post-action snapshot; reject stale snapshot, unsafe control and out-of-origin navigation. Intended test: actual LogiFlow filter/navigation in Chrome plus negative policy checks and root CI.
+- Exact resume command or action: implement T04 content command executor and tests against real LogiFlow in the D1 extension, then connect its result to the authenticated worker gateway at G1.
 
 ## D2 — Backend & Integration
 - Branch / checkpoint: `main` / `773bcc1` (H02 implementation committed; live acceptance pending)

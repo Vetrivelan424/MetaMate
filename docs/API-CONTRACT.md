@@ -37,6 +37,19 @@ Only token hashes are persisted. Service-principal tokens have explicit workspac
 |---|---|---|---|
 | POST | `/api/v1/workers/pair` | admin bearer token | Accepts `{productId,authorizedOrigin}` and returns `{workerId,workspaceId,productId,authorizedOrigin,token,expiresAt}`. The one-hour `worker:connect` token is shown once, stored hashed, and the response is `Cache-Control: no-store`. Origin must be HTTPS or local HTTP without a path. |
 
-The paired worker connects to Socket.IO with handshake `auth: {token,workerId,workspaceId}`. The credential is bound server-side to exactly that worker and workspace. Product registration/ownership records do not exist until C01; pairing currently accepts an admin-provided product ID and origin, so C01 must bind pairing to a registered product. `WorkerGateway.assignSession` is an internal integration hook, not a public allocation endpoint; C04 must call it only after atomic persisted allocation.
+The paired worker connects to Socket.IO with handshake `auth: {token,workerId,workspaceId}`. The credential is bound server-side to exactly that worker and workspace. C01 now requires the pairing product ID and origin to match a registered product in the admin's workspace. `WorkerGateway.assignSession` is an internal integration hook, not a public allocation endpoint; C04 must call it only after atomic persisted allocation.
 
-The remaining endpoint inventory and purpose remain in `docs/MASTER-PROMPT.md` section 7 until their modules implement concrete request/response schemas. T02 does not claim session allocation, browser policy, product registration, LiveKit or calendar endpoints.
+## Implemented in C01
+
+| Method | Path | Authentication | Behavior |
+|---|---|---|---|
+| POST | `/api/v1/products` | admin bearer | Registers `{name,authorizedOrigin}` in the caller's workspace. Origin must be HTTPS or local HTTP. |
+| GET | `/api/v1/products/:id` | admin bearer | Returns only an owned product and its registered origin. |
+| GET | `/api/v1/products/:id/readiness` | admin bearer | Returns measured paired/online/ready worker flags and explicit unavailable agent/capture flags; `canStart` remains false until later integrations. |
+| POST | `/api/v1/demo-links` | admin bearer | Issues a 24-hour opaque guest slug for an owned product; only its hash is persisted. |
+| GET | `/api/v1/demo-links/:slug` | opaque guest slug | Resolves active link metadata and truthful readiness; invalid, expired and revoked slugs return `404`. No session or media token is issued. |
+| POST | `/api/v1/demo-links/:id/revoke` | admin bearer | Revokes an owned link. Cross-tenant IDs return `404`. |
+
+Guest slugs are bearer grants; issue/resolve responses set `Cache-Control: no-store`. No actual domain ownership proof, guest session start or LiveKit availability is claimed. Register only approved sandbox origins; the extension still requires its own host permission.
+
+The remaining endpoint inventory and purpose remain in `docs/MASTER-PROMPT.md` section 7 until their modules implement concrete request/response schemas. C01 does not claim session allocation, browser policy, LiveKit or calendar endpoints.

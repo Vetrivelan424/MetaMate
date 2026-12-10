@@ -26,7 +26,7 @@ All boxes start unchecked because the repository has not been inspected. This is
 - [ ] G1 | ALL | P0 | deps: T02,T04,T05,T06,T07 | First integration gate. **Accept:** live media plus actual browser command round-trip on integration machine. If capture blocked, test labeled manual tab-share fallback immediately.
 
 ## Phase 2 — first complete AI demonstration (H3–6)
-- [ ] C01 | D2 | P0 | deps: T01 | Register product/domain, readiness, demo link and guest authorization. **Accept:** authorized product link resolves; revoked/invalid link denied.
+- [x] C01 | D2 | P0 | deps: T01 | Register product/domain, readiness, demo link and guest authorization. **Accept:** authorized product link resolves; revoked/invalid link denied. `VERIFIED` (C01-20261211-01); readiness truthfully remains unavailable until worker, agent and capture integration.
 - [ ] C02 | D2 | P0 | deps: T01 | Existing approved sandbox or functional LogiFlow with real auth, persistent synthetic shipments and filters. **Accept:** login, navigation and filter manually verified.
 - [ ] C03 | D1 | P0 | deps: C02,T04 | Secure login adapter/operator entry, auth verification, capture stopped during sensitive entry. **Accept:** actual login succeeds; credentials absent from media/log/snapshot; mark operator assistance if used.
 - [ ] C04 | D2 | P0 | deps: C01,T02,T05 | Atomic worker allocation, session lifecycle, readiness and scoped room/worker/agent tokens. **Accept:** one worker assigned; concurrent allocation denied.

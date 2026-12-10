@@ -7,6 +7,8 @@ import {
   type PageSnapshot,
 } from "@metamate/shared";
 
+import { installCaptureLifecycle } from "./capture.js";
+
 interface ObservationScope {
   authorizedOrigin: string;
   sessionId: string;
@@ -125,10 +127,7 @@ chrome.runtime.onInstalled.addListener(() => {
   void chrome.storage.local.set({ workerState: "unpaired" });
 });
 
-chrome.action.onClicked.addListener(() => {
-  void chrome.action.setBadgeText({ text: "SETUP" });
-  void chrome.action.setBadgeBackgroundColor({ color: "#526579" });
-});
+installCaptureLifecycle();
 
 chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id || typeof message !== "object" || message === null || !("type" in message)

@@ -155,6 +155,12 @@ importers:
       '@metamate/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      livekit-client:
+        specifier: 2.26.3
+        version: 2.26.3(@types/dom-mediacapture-record@1.0.22)
+      zod:
+        specifier: 4.1.12
+        version: 4.1.12
     devDependencies:
       '@types/chrome':
         specifier: 0.0.315

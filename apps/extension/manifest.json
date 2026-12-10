@@ -3,7 +3,7 @@
   "name": "MetaMate Worker Preview",
   "version": "0.0.1",
   "description": "Authorized sandbox browser worker for MetaMate demos.",
-  "permissions": ["storage", "activeTab"],
+  "permissions": ["storage", "activeTab", "offscreen", "tabCapture"],
   "host_permissions": ["http://localhost/*", "http://127.0.0.1/*"],
   "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
   "content_scripts": [{

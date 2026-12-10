@@ -128,11 +128,33 @@ try {
   const outside = await execute(command(reportSnapshot, { action: "navigate", url: "https://example.com/" }));
   assert.equal(outside.result.errorCode, "NAVIGATION_BLOCKED");
   assert.equal(new URL(page.url()).pathname, "/reports");
+  const invalidCapture = await controlPage.evaluate(() => chrome.runtime.sendMessage({
+    type: "metamate:capture-configure", configuration: { tabId: -1 },
+  }));
+  assert.equal(invalidCapture.code, "INVALID_CONFIGURATION");
+  const tabId = await worker.evaluate(async (origin) => {
+    const tabs = await chrome.tabs.query({});
+    return tabs.find((tab) => tab.url?.startsWith(origin))?.id;
+  }, baseUrl);
+  assert.ok(tabId);
+  const armedCapture = await controlPage.evaluate((configuration) => chrome.runtime.sendMessage({
+    type: "metamate:capture-configure", configuration,
+  }), {
+    tabId, authorizedOrigin: baseUrl, sessionId: scope.sessionId, workerId: scope.workerId,
+    livekitUrl: "wss://capture-smoke.invalid", workerToken: "capture-smoke-token-placeholder",
+  });
+  assert.equal(armedCapture.ok, true);
+  assert.equal((await worker.evaluate(() => chrome.storage.session.get("captureState"))).captureState.state, "armed");
+  await page.goto(`http://localhost:${port}/login`);
+  await page.waitForTimeout(250);
+  assert.equal(new URL(page.url()).pathname, "/login");
+  assert.equal((await worker.evaluate(() => chrome.storage.session.get("captureState"))).captureState.state, "disconnected");
+  assert.equal((await worker.evaluate(() => chrome.storage.session.get("captureConfiguration"))).captureConfiguration, undefined);
   await worker.evaluate((value) => chrome.storage.local.set({ observationScope: value }), {
-    ...scope, authorizedOrigin: `http://localhost:${port}`,
+    ...scope, authorizedOrigin: baseUrl,
   });
   assert.equal((await observe()).code, "UNAUTHORIZED_ORIGIN");
-  console.log("T03/T04 Chrome smoke passed: real LogiFlow inspection, filter, navigation and policy rejection.");
+  console.log("T03/T04/T06 safety Chrome smoke passed: LogiFlow actions, policy rejection and capture disarm on login origin.");
 } finally {
   await context?.close();
   product.kill();

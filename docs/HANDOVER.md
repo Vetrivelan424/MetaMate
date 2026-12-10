@@ -3,14 +3,14 @@
 Verified implementation checkpoint. Never store secret values. Each owner edits their own section; D2 reconciles integration.
 
 ## Integration snapshot (D2)
-- Last updated UTC: 2026-12-10T20:46:32Z
-- Branch / checkpoint commit: `main` / `73d9e48` (verified C01 implementation; documentation checkpoint follows)
-- Current phase/gate: Phase 2 / C01 verified; T05 live acceptance blocked; C02 next independent D2 task
-- Remaining time to deadline: approximately 15 hours 44 minutes at checkpoint
-- Current startup/test status: frozen install and local CI pass; 20/20 tests pass. T02 uses a real local Socket.IO client/server, not an external extension. C01 resolves API guest links but does not start demos. Built API health was previously smoke-tested at T01. Full demo startup remains unavailable because agent, web and demo-product workspaces do not exist.
-- Shared contract changes / pending PRs: C01 added product/readiness/demo-link schemas to `@metamate/shared`; no remote or PR is configured
+- Last updated UTC: 2026-12-10T21:15:36Z
+- Branch / checkpoint commit: `main` / `089c2b6` (verified C02 implementation; documentation checkpoint follows)
+- Current phase/gate: Phase 2 / C02 verified; return to Phase 1 T05 live-media integration before C04
+- Remaining time to deadline: approximately 15 hours 14 minutes at checkpoint
+- Current startup/test status: frozen install and local CI pass; 23/23 tests pass. Functional LogiFlow sandbox starts and responds, and its login/filter/detail/report/logout flow passed in real local Chrome. C01 resolves API guest links but does not start demos. Full demo startup remains unavailable because agent and web workspaces do not exist.
+- Shared contract changes / pending PRs: no C02 shared-contract changes; `origin` is configured but no authorized target branch or PR was identified. Do not push `main` by assumption.
 - Next integration gate: G1
-- Exact next action: implement C02 functional LogiFlow sandbox with real auth, SQLite-persisted synthetic shipments, navigation and status filters; manually verify login/filter flows
+- Exact next action: implement T05 LiveKit room service, least-privilege role tokens and explicit agent dispatch; run negative token tests, then attempt approved live room/participant verification without disclosing local `.env` values
 
 ## D1 — Extension & AI
 - Branch / checkpoint:
@@ -23,16 +23,16 @@ Verified implementation checkpoint. Never store secret values. Each owner edits 
 - Exact resume command or action:
 
 ## D2 — Backend & Integration
-- Branch / checkpoint: `main` / `73d9e48` (verified C01 implementation)
-- Current task ID / status: C01 / VERIFIED; C02 / IN_PROGRESS documentation preflight
-- Completed verified IDs / evidence references: F01 / F01-20261210-01; F02 / F02-20261210-01; F03 / F03-20261210-01; T01 / T01-20261210-01; T02 / T02-20261211-01; C01 / C01-20261211-01
+- Branch / checkpoint: `main` / `089c2b6` (verified C02 implementation)
+- Current task ID / status: C02 / VERIFIED; T05 / IN_PROGRESS preflight
+- Completed verified IDs / evidence references: F01 / F01-20261210-01; F02 / F02-20261210-01; F03 / F03-20261210-01; T01 / T01-20261210-01; T02 / T02-20261211-01; C01 / C01-20261211-01; C02 / C02-20261211-01
 - Partially implemented task IDs: none
-- Pending task IDs: T05 (blocked live acceptance), C02 (next), C04, H01, H02, H05, D2 portion of H06, P03, P04, and release/integration tasks after dependencies
-- Changed files / pending changes: C01 code committed in `73d9e48`: `apps/api/src/{app,database/schema,modules/products,modules/workers}`, `apps/api/drizzle/0002*`, API product/worker tests, `packages/shared/src/{index,product}.ts`. Current uncommitted docs: `docs/{EXECUTION-PLAN,HANDOVER,TEST-RESULTS,API-CONTRACT}.md`.
-- Last actual test command / result: `pnpm run ci` passed lint, strict typecheck, 20/20 tests and build. Frozen install passed during T02 and lockfile unchanged for C01.
-- Current errors / blockers / required env NAMES only: no current CI errors. T05 real-room acceptance cannot run: `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_AGENT_NAME` are absent in this shell; no approved participant/operator is available. Role placeholder remains unresolved, so Integration/D2 ownership continues. No Git remote is configured, so push is unavailable. Environment names for full stack: `NODE_ENV`, `PORT`, `DATABASE_URL`, `PUBLIC_APP_URL`, `ALLOWED_ORIGINS`, `AUTH_SECRET`, `WORKER_PAIRING_SECRET`, `AGENT_SERVICE_SECRET`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_AGENT_NAME`, `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`, `MAX_CONCURRENT_SESSIONS`, `MAX_SESSION_DURATION_SECONDS`, `MAX_BROWSER_ACTIONS`, `MAX_DISCOVERY_STEPS`, `TRANSCRIPT_RETENTION_DAYS`, `VITE_API_URL`, `VITE_LIVEKIT_URL`.
-- Next eligible task / dependency / acceptance check: C02 / T01 verified / actual LogiFlow login, navigation and status filter manually verified against persisted synthetic shipments.
-- Exact resume command or action: scaffold only `apps/demo-product`, add isolated sandbox auth and SQLite shipment persistence, render functional navigation/filter/detail views, run automated and manual local browser checks; no sandbox credentials in Git.
+- Pending task IDs: T05 (next), C04, H01, H02, H05, D2 portion of H06, P03, P04, and release/integration tasks after dependencies
+- Changed files / pending changes: C02 code committed in `089c2b6`: `apps/demo-product/**`, `.env.example`, `README.md`, `pnpm-lock.yaml`. Checkpoint docs `docs/{EXECUTION-PLAN,HANDOVER,TEST-RESULTS}.md` are being updated. No other contributor files were changed.
+- Last actual test command / result: `pnpm run ci` passed lint, strict typecheck, 23/23 tests and build. `pnpm --filter @metamate/demo-product run browser:smoke` passed real local Chrome flow; frozen install and built server health/login smoke passed. Windows/libSQL test cleanup logs an EPERM temp-file warning after assertions pass.
+- Current errors / blockers / required env NAMES only: no current CI errors. `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_AGENT_NAME` have non-empty entries in local ignored `.env`, but their validity and provider approval/reachability are unverified, and no agent worker/participant has been proven. Role placeholder remains unresolved, so Integration/D2 ownership continues. Git remote `origin` exists; `main` is not an explicitly authorized push target. Environment names for full stack: `NODE_ENV`, `PORT`, `DATABASE_URL`, `PUBLIC_APP_URL`, `ALLOWED_ORIGINS`, `AUTH_SECRET`, `WORKER_PAIRING_SECRET`, `AGENT_SERVICE_SECRET`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_AGENT_NAME`, `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`, `MAX_CONCURRENT_SESSIONS`, `MAX_SESSION_DURATION_SECONDS`, `MAX_BROWSER_ACTIONS`, `MAX_DISCOVERY_STEPS`, `TRANSCRIPT_RETENTION_DAYS`, `VITE_API_URL`, `VITE_LIVEKIT_URL`, `LOGIFLOW_PORT`, `LOGIFLOW_DATABASE_URL`, `LOGIFLOW_DEMO_EMAIL`, `LOGIFLOW_DEMO_PASSWORD`.
+- Next eligible task / dependency / acceptance check: T05 / T01 verified / real LiveKit room and participant connect with role restrictions, plus explicit agent dispatch proof.
+- Exact resume command or action: verify official LiveKit Node SDK interfaces/version, add API room/token/dispatch service and tests, then attempt real-room acceptance using local ignored configuration without printing secrets. If live approval/agent is unavailable, keep T05 unchecked and move to H01.
 
 ### Task transitions (2026-12-11, Integration/D2)
 - T02 / D2 / VERIFIED. Started from clean `main` at `21c549c`; frozen install and `pnpm run ci` passed after implementation (`30b465c`). Evidence: T02-20261211-01.
@@ -40,6 +40,8 @@ Verified implementation checkpoint. Never store secret values. Each owner edits 
 - C01 / D2 / IN_PROGRESS preflight. Dependency T01 verified. Intended check: migrate isolated SQLite; register product/authorized domain as admin; issue scoped demo link; resolve metadata; revoke and verify denied; reject invalid/expired/cross-tenant links. Run root lint, typecheck, test and build.
 - C01 / D2 / VERIFIED. Implemented in `73d9e48`; root CI passed 20/20 tests. Evidence: C01-20261211-01. Link metadata is functional; demo start is not yet implemented.
 - C02 / D2 / IN_PROGRESS preflight. Dependency T01 verified. Intended check: login to functional LogiFlow with an operator-provisioned sandbox credential, navigate shipments/details, apply and clear status filters, confirm persisted synthetic records across restart. Run automated tests and manual browser flow. No fake credentials or product activity.
+- C02 / D2 / VERIFIED. Implemented in `089c2b6`; functional local Chrome flow, SQLite persistence, startup smoke, frozen install and 23/23 CI tests passed. Evidence: C02-20261211-01. The browser test uses runtime-generated synthetic credentials, not operator/live product credentials.
+- T05 / D2 / IN_PROGRESS preflight. Dependency T01 verified. Local ignored `.env` now contains non-empty LiveKit variable names; provider validity and permission remain unverified. Intended check: SDK-compatible room creation, restricted token assertions, explicit dispatch proof and actual participant connection. Do not check T05 for token-only tests.
 
 ## FE — Designer / Frontend
 - Branch / checkpoint:
@@ -66,3 +68,4 @@ Verified implementation checkpoint. Never store secret values. Each owner edits 
 | 2026-12-10 | D2 | T02 authenticates worker sockets with a one-hour scoped, hashed service credential and 20-second heartbeat lease | A paired worker is bound to one workspace/product/origin; C04 must persist session allocation before invoking the internal command gateway |
 | 2026-12-10 | D2 | T05 real LiveKit acceptance cannot run without approved LiveKit configuration and operator participant | Keep T05 unchecked; continue independent C01. Do not equate local token/unit tests with a live media connection |
 | 2026-12-10 | D2 | C01 guest link is a hashed, expiring bearer grant and reports `canStart:false` until worker, agent and capture are real | Link resolution is not a live-demo claim; C04/C07 must supply session allocation/entry and update readiness from actual services |
+| 2026-12-10 | D2 | C02 uses an isolated LogiFlow sandbox with synthetic SQLite records and a runtime-provisioned account | Local Chrome verified the actual product flow; this is not evidence of external LiveKit media, AI, or general third-party product support |

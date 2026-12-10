@@ -3,14 +3,14 @@
 Verified implementation checkpoint. Never store secret values. Each owner edits their own section; D2 reconciles integration.
 
 ## Integration snapshot (D2)
-- Last updated UTC: 2026-12-10T22:14:58Z
-- Branch / checkpoint commit: `main` / `c8d1928` (verified H01 implementation; documentation checkpoint follows)
-- Current phase/gate: Phase 3 / H01 verified; H02 is the next dependency-ready D2 task
-- Remaining time to deadline: approximately 14 hours 15 minutes at checkpoint
-- Current startup/test status: frozen install and local CI pass; 32/32 tests pass. H01 internal SQLite availability and conflict tests pass; newly seeded expert is offline until configured. C04 assigned one local worker; T05 separately verified a real LiveKit room/Chrome participant. Full demo startup remains unavailable because agent and web workspaces do not exist; no same-call human join is claimed.
+- Last updated UTC: 2026-12-10T22:32:22Z
+- Branch / checkpoint commit: `main` / `773bcc1` (H02 implementation tested but human acceptance unverified; documentation checkpoint follows)
+- Current phase/gate: Phase 3 / H02 implemented-unverified; G1/G2/G3 and H05 remain blocked by unverified D1/FE/live work
+- Remaining time to deadline: approximately 13 hours 58 minutes at checkpoint
+- Current startup/test status: frozen install and local CI pass; 35/35 tests pass. H02 invitation API tests and automated same-room LiveKit Chrome role connection passed. No authorized human employee joined or took over; full demo startup remains unavailable because agent and web workspaces do not exist.
 - Shared contract changes / pending PRs: no C02 shared-contract changes; `origin` is configured but no authorized target branch or PR was identified. Do not push `main` by assumption.
 - Next integration gate: G1
-- Exact next action: implement H02 consented escalation, expertise-based owner assignment, expiring invite accept/decline, and same-session expert token; verify presence from LiveKit server state, not client claims
+- Exact next action: arrange an authorized employee-operated H02 acceptance run in the original LiveKit room, recording server-side presence and guest-visible joined state; if the expert UI is unavailable, keep H02 unchecked and coordinate FE H04 before retrying
 
 ## D1 — Extension & AI
 - Branch / checkpoint:
@@ -23,16 +23,16 @@ Verified implementation checkpoint. Never store secret values. Each owner edits 
 - Exact resume command or action:
 
 ## D2 — Backend & Integration
-- Branch / checkpoint: `main` / `c8d1928` (verified H01 implementation)
-- Current task ID / status: H01 / VERIFIED; H02 / IN_PROGRESS preflight
+- Branch / checkpoint: `main` / `773bcc1` (H02 implementation committed; live acceptance pending)
+- Current task ID / status: H02 / IMPLEMENTED_UNVERIFIED; human same-room acceptance BLOCKED
 - Completed verified IDs / evidence references: F01 / F01-20261210-01; F02 / F02-20261210-01; F03 / F03-20261210-01; T01 / T01-20261210-01; T02 / T02-20261211-01; T05 / T05-20261211-01; C01 / C01-20261211-01; C02 / C02-20261211-01; C04 / C04-20261211-01; H01 / H01-20261211-01
-- Partially implemented task IDs: none
-- Pending task IDs: H02 (next), H05, D2 portion of H06, P03, P04, and release/integration tasks after dependencies
-- Changed files / pending changes: H01 code/docs committed in `c8d1928`: `apps/api/{drizzle,src/app.ts,src/database/{schema,seed}.ts,src/modules/calendar,tests/experts.integration.test.ts}`, `packages/shared/src/{calendar,index}.ts`, `docs/API-CONTRACT.md`. Current checkpoint docs: `docs/{EXECUTION-PLAN,HANDOVER,TEST-RESULTS}.md`. No other contributor files were changed.
-- Last actual test command / result: `pnpm run ci` passed lint, strict typecheck, 32/32 tests and build. T05 live smoke and frozen install passed previously. Windows/libSQL test cleanup logs an EPERM temp-file warning after assertions pass.
-- Current errors / blockers / required env NAMES only: no current CI errors. C04's real local socket allocation used a provider stand-in; T05 separately used the real LiveKit provider. No AI agent process joined, no media track was published, and no separate remote device was tested. Role placeholder remains unresolved, so Integration/D2 ownership continues. Git remote `origin` exists; `main` is not an explicitly authorized push target. Environment names for full stack: `NODE_ENV`, `PORT`, `DATABASE_URL`, `PUBLIC_APP_URL`, `ALLOWED_ORIGINS`, `AUTH_SECRET`, `WORKER_PAIRING_SECRET`, `AGENT_SERVICE_SECRET`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_AGENT_NAME`, `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`, `MAX_CONCURRENT_SESSIONS`, `MAX_SESSION_DURATION_SECONDS`, `MAX_BROWSER_ACTIONS`, `MAX_DISCOVERY_STEPS`, `TRANSCRIPT_RETENTION_DAYS`, `VITE_API_URL`, `VITE_LIVEKIT_URL`, `LOGIFLOW_PORT`, `LOGIFLOW_DATABASE_URL`, `LOGIFLOW_DEMO_EMAIL`, `LOGIFLOW_DEMO_PASSWORD`.
-- Next eligible task / dependency / acceptance check: H02 / H01 and C04 verified / scoped expiring invitation and actual expert participant presence confirmed in the original LiveKit room.
-- Exact resume command or action: add invitation schema/service and consented escalation route, bind assigned employee and session room, issue expert token only after authenticated acceptance, then use server-side participant query to mark joined. If no authorized human can join, keep H02 unchecked and record the exact live-verification blocker.
+- Partially implemented task IDs: H02 (API/invitation and automated same-room mechanics complete; human acceptance missing)
+- Pending task IDs: H02 live verification (exact next), H05 (depends on H02), D2 portion of H06 (depends on D1 C05), P03/P04 (depend on G3), release/integration tasks (depend on G3/R01), and other owners' D1/FE tasks
+- Changed files / pending changes: H02 code/docs committed in `773bcc1`: `apps/api/{drizzle,src/app.ts,src/database/schema.ts,src/modules/{handover,calendar},src/server.ts,tests/{invitations.integration.test,livekit-live-smoke}.ts}`, `packages/shared/src/{handover,index}.ts`, `docs/API-CONTRACT.md`. Current checkpoint docs: `docs/{EXECUTION-PLAN,HANDOVER,TEST-RESULTS}.md`. No other contributor files were changed.
+- Last actual test command / result: `pnpm run ci` passed lint, strict typecheck, 35/35 tests and build. The updated LiveKit smoke passed real-provider prospect and expert-role automated Chrome connections in one room. Windows/libSQL test cleanup logs an EPERM temp-file warning after assertions pass.
+- Current errors / blockers / required env NAMES only: no current CI errors. H02 human acceptance is blocked: no authorized employee account/device or FE expert meeting UI was present to accept and join. Automated Chrome role connectivity is not a human handover. D1 extension/agent and FE web workspaces are still absent; G1/G2/G3 cannot pass. Role placeholder remains unresolved, so Integration/D2 ownership continues. Git remote `origin` exists; `main` is not an explicitly authorized push target. Environment names for full stack: `NODE_ENV`, `PORT`, `DATABASE_URL`, `PUBLIC_APP_URL`, `ALLOWED_ORIGINS`, `AUTH_SECRET`, `WORKER_PAIRING_SECRET`, `AGENT_SERVICE_SECRET`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_AGENT_NAME`, `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`, `MAX_CONCURRENT_SESSIONS`, `MAX_SESSION_DURATION_SECONDS`, `MAX_BROWSER_ACTIONS`, `MAX_DISCOVERY_STEPS`, `TRANSCRIPT_RETENTION_DAYS`, `VITE_API_URL`, `VITE_LIVEKIT_URL`, `LOGIFLOW_PORT`, `LOGIFLOW_DATABASE_URL`, `LOGIFLOW_DEMO_EMAIL`, `LOGIFLOW_DEMO_PASSWORD`.
+- Next eligible task / dependency / acceptance check: H02 live verification / H01 and C04 verified / an authorized employee accepts an expiring scoped invite and joins the original room while a prospect is present; LiveKit server confirms identity and guest status reflects actual join. No other P0 D2 task is dependency-ready until this or D1 C05/G3 advances.
+- Exact resume command or action: provision/link an authorized employee account outside Git, set internal presence and UTC availability, start a real session with a ready worker, have that employee accept invite and join from a separate device, query `POST /api/v1/invitations/:id/verify-join` and guest invitation status, record sanitized evidence, then mark H02 only if passed; proceed to H05. Ask which branch is authorized before pushing any commit.
 
 ### Task transitions (2026-12-11, Integration/D2)
 - T02 / D2 / VERIFIED. Started from clean `main` at `21c549c`; frozen install and `pnpm run ci` passed after implementation (`30b465c`). Evidence: T02-20261211-01.
@@ -48,6 +48,7 @@ Verified implementation checkpoint. Never store secret values. Each owner edits 
 - H01 / D2 / IN_PROGRESS preflight. Dependency T01 verified. Intended check: persist employee expertise, presence and UTC working hours; derive actual available slots excluding conflicting persisted bookings and choose the right expert. Run SQLite integration conflict tests and root CI.
 - H01 / D2 / VERIFIED. Implemented in `c8d1928`; internal availability, expertise, conflict and tenant tests passed; CI 32/32. Evidence: H01-20261211-01. No external calendar availability is claimed.
 - H02 / D2 / IN_PROGRESS preflight. Dependencies H01 and C04 verified. Intended check: consented escalation and right available owner, expiring invitation, accept/decline, expert token for the existing room, and provider-confirmed participant presence. Do not check for token-only or simulated join tests.
+- H02 / D2 / IMPLEMENTED_UNVERIFIED. Implemented in `773bcc1`. CI passed 35/35 and automated Chrome connected prospect and expert-role participants to a real provider room. API invitation tests use provider stand-in; no human employee accepted/joined. Evidence: H02-20261211-code and H02-20261211-live. Keep unchecked. H05 remains dependency-blocked; no unrelated P0 D2 task is eligible until external/other-track state changes.
 
 ## FE — Designer / Frontend
 - Branch / checkpoint:
@@ -78,3 +79,4 @@ Verified implementation checkpoint. Never store secret values. Each owner edits 
 | 2026-12-10 | D2 | T05 uses LiveKit SDK 2.20.2 and client SDK 2.26.3 for an ephemeral real-provider smoke | Room/dispatch/participant connection passed; dispatch receipt is not agent presence and C04 must authorize all token issuance |
 | 2026-12-10 | D2 | C04 starts in `preparing` after reserving a worker and requesting an agent dispatch; readiness still reports unverified agent/capture | FE/agent must not present this as a live call. C05/T06 and G2 must prove media and actual agent behavior before a `live` claim |
 | 2026-12-10 | D2 | H01 uses a persisted internal SQLite calendar; seeded fictional employee starts offline on new databases | An authorized operator must set presence and UTC windows. Slots are advisory until H05 transactional booking; external calendars are not connected |
+| 2026-12-10 | D2 | H02 persists expiring invitations and issues an expert token only to the assigned authenticated employee | Automated same-room role connectivity passed, but a real human acceptance/join and FE expert flow are missing. Do not claim a human takeover or unblock H05 until verified |

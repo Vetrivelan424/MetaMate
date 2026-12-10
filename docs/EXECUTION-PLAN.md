@@ -37,7 +37,7 @@ All boxes start unchecked because the repository has not been inspected. This is
 
 ## Phase 3 — Human Bridge and cleanup (H6–9)
 - [x] H01 | D2 | P0 | deps: T01 | Employee expertise, actual persisted availability/presence and UTC calendar slots. **Accept:** correct available expert selected; conflict tests. `VERIFIED` (H01-20261211-01); internal calendar only, seed expert offline until configured.
-- [ ] H02 | D2 | P0 | deps: H01,C04 | Escalation with consent, owner assignment, expiring invitation, accept/decline, same-room token. **Accept:** scoped invite and verified actual participant presence.
+- [ ] H02 | D2 | P0 | deps: H01,C04 | Escalation with consent, owner assignment, expiring invitation, accept/decline, same-room token. **Accept:** scoped invite and verified actual participant presence. `IMPLEMENTED_UNVERIFIED` (H02-20261211-code); automated same-room Chrome role tokens and local invitation tests pass, but no authorized human employee accepted/joined an actual call (H02-20261211-live BLOCKED). Do not mark complete yet.
 - [ ] H03 | D1 | P0 | deps: C05,H02 | Agent expert tools, Context Passport, consent, narration/action pause and resume. **Accept:** complex request escalates without hallucination; AI stops during human control and resumes.
 - [ ] H04 | FE | P0 | deps: H02 | Expert workspace, real notification, Context Passport, accept/join/takeover/release. **Accept:** third device joins original room.
 - [ ] H05 | D2 | P0 | deps: H01,H02 | Unavailable/decline/expiry path, real follow-up slots, confirmed booking and owner. **Accept:** no false availability; conflict rejected; booking persisted.

@@ -3,24 +3,24 @@
 Verified implementation checkpoint. Never store secret values. Each owner edits their own section; D2 reconciles integration.
 
 ## Integration snapshot (D2)
-- Last updated UTC: 2026-12-10T23:11:42Z
-- Branch / checkpoint commit: `main` / `c34f5a7` (F04 and F05 implementation committed; documentation checkpoint follows)
-- Current phase/gate: Phase 1 / F04 and F05 verified; T03 and T07 are next eligible work. H02 remains implemented-unverified pending a human live run.
-- Remaining time to deadline: approximately 13 hours 18 minutes at checkpoint
-- Current startup/test status: pinned install and local CI pass; 35/35 tests pass. Chrome loaded the MV3 extension, named agent worker registered with LiveKit Cloud, OpenAI realtime model metadata returned HTTP 200, and the web overview rendered in Chrome. No browser tools, speech, screen publication or human handover were demonstrated. `start:demo` has not been accepted as a full journey.
+- Last updated UTC: 2026-12-10T23:32:47Z
+- Branch / checkpoint commit: `main` / `92a8f80` (F04/F05/T03/T04 code committed; documentation checkpoint follows)
+- Current phase/gate: Phase 1 / browser inspection and local read-only actions verified; T06 capture and T07 meeting media are next for G1. H02 remains implemented-unverified pending a human live run.
+- Remaining time to deadline: approximately 12 hours 57 minutes at checkpoint
+- Current startup/test status: pinned install and local CI pass; 35/35 tests pass. MV3 extension loaded, named agent worker registered with LiveKit Cloud, web overview rendered, and real LogiFlow inspection/filter/navigation passed local Chrome policy checks. No speech, screen publication, authenticated API-to-extension command round trip or human handover was demonstrated. `start:demo` has not been accepted as a full journey.
 - Shared contract changes / pending PRs: no C02 shared-contract changes; `origin` is configured but no authorized target branch or PR was identified. Do not push `main` by assumption.
 - Next integration gate: G1 after T03/T04/T06/T07.
-- Exact next action: implement T03 real authorized page inspection, then T04 browser command execution and T06/T07 actual media. The user confirmed an expert device is available for a later H02 acceptance run once the meeting flow exists.
+- Exact next action: implement T06 tab capture/offscreen publication, then T07 meeting UI and run G1 on the integration machine. The user confirmed an expert device is available for a later H02 acceptance run once the meeting flow exists.
 
 ## D1 — Extension & AI
-- Branch / checkpoint: `main` / `2ff0df9` (T03 implementation committed; evidence checkpoint follows)
-- Current task ID / status: T04 / IN_PROGRESS preflight; T02 and T03 verified.
-- Completed verified IDs / evidence references: F04 / F04-20261211-01; T03 / T03-20261211-01.
-- Changed files / pending changes: committed `apps/extension` T03 snapshot/content script and smoke; documentation evidence pending commit.
-- Last actual test command / result: T03 Chrome smoke passed on actual seeded LogiFlow login/shipments; root CI passed lint, typecheck, 35/35 tests and build.
+- Branch / checkpoint: `main` / `92a8f80` (T04 implementation committed; evidence checkpoint follows)
+- Current task ID / status: T06 / IN_PROGRESS preflight; F04 and T05 verified. Live media acceptance will require operator capture activation and a remote participant.
+- Completed verified IDs / evidence references: F04 / F04-20261211-01; T03 / T03-20261211-01; T04 / T04-20261211-01.
+- Changed files / pending changes: committed `apps/extension` T04 action policy, background execution and Chrome smoke; documentation evidence pending commit.
+- Last actual test command / result: T04 Chrome smoke passed actual filter/navigation and stale/unsafe/origin rejection; root CI passed lint, typecheck, 35/35 tests and build.
 - Blockers / required approvals or env NAMES only: no F04 blocker. Live speech and tools are not yet tested. `AI_API_KEY`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_AGENT_NAME` are needed at runtime.
-- Next eligible task / dependency / acceptance check: T04 / T02 and T03 verified / execute read-only click, scroll, select and navigate with fresh post-action snapshot; reject stale snapshot, unsafe control and out-of-origin navigation. Intended test: actual LogiFlow filter/navigation in Chrome plus negative policy checks and root CI.
-- Exact resume command or action: implement T04 content command executor and tests against real LogiFlow in the D1 extension, then connect its result to the authenticated worker gateway at G1.
+- Next eligible task / dependency / acceptance check: T06 / F04 and T05 verified / user-activated designated tab capture published to LiveKit through offscreen lifecycle. Intended test: remote participant sees actual tab across navigation; record exact operator assistance or fallback.
+- Exact resume command or action: implement T06 tabCapture/offscreen publication with scoped worker token, build it, then run operator-assisted capture against the LogiFlow tab and remote LiveKit viewer. Keep unchecked until media is seen.
 
 ## D2 — Backend & Integration
 - Branch / checkpoint: `main` / `773bcc1` (H02 implementation committed; live acceptance pending)

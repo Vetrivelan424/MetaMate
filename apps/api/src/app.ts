@@ -19,6 +19,7 @@ import {
 import type { ApiErrorCode, ApiResponse } from "@metamate/shared";
 
 import type { Database } from "./database/client.js";
+import { AgentBrowserService, type AgentWorkerGateway } from "./modules/agent/agent-browser-service.js";
 import { AuthError, AuthService } from "./modules/auth/auth-service.js";
 import { ExpertError, ExpertService } from "./modules/calendar/expert-service.js";
 import { InvitationError, InvitationService } from "./modules/handover/invitation-service.js";
@@ -70,9 +71,10 @@ const publicErrorCode = (error: unknown): ApiErrorCode => {
 };
 
 export const createApp = (db: Database, sessions?: SessionService, invitations?: InvitationService,
-  allowedOrigins: string[] = []) => {
+  allowedOrigins: string[] = [], agentGateway?: AgentWorkerGateway) => {
   const app = express();
   const auth = new AuthService(db);
+  const agentBrowser = agentGateway ? new AgentBrowserService(db, auth, agentGateway) : undefined;
   const workers = new WorkerService(db, auth);
   const products = new ProductService(db);
   const experts = new ExpertService(db);
@@ -232,6 +234,26 @@ export const createApp = (db: Database, sessions?: SessionService, invitations?:
       }
       response.set("Cache-Control", "no-store");
       response.json({ success: true, data: { token } });
+    } catch (error) { next(error); }
+  });
+
+  app.get("/api/v1/agent/sessions/:id/snapshot", async (request, response, next) => {
+    try {
+      if (!agentBrowser) throw new SessionError("INVALID_STATE", "Agent browser gateway unavailable");
+      const id = identifierSchema.parse(request.params.id);
+      const token = bearerToken(request.header("authorization"));
+      response.set("Cache-Control", "no-store");
+      response.json({ success: true, data: await agentBrowser.snapshot(id, token) });
+    } catch (error) { next(error); }
+  });
+
+  app.post("/api/v1/agent/sessions/:id/commands", async (request, response, next) => {
+    try {
+      if (!agentBrowser) throw new SessionError("INVALID_STATE", "Agent browser gateway unavailable");
+      const id = identifierSchema.parse(request.params.id);
+      const token = bearerToken(request.header("authorization"));
+      response.set("Cache-Control", "no-store");
+      response.json({ success: true, data: await agentBrowser.execute(id, token, request.body) });
     } catch (error) { next(error); }
   });
 

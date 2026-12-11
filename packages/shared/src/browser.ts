@@ -83,6 +83,20 @@ export const browserCommandSchema = z.discriminatedUnion("action", [
   }),
 ]);
 
+const agentActionShape = {
+  snapshotId: identifierSchema,
+  expectedOutcome: z.string().min(1).max(1_000).optional(),
+};
+
+export const agentBrowserActionSchema = z.discriminatedUnion("action", [
+  z.strictObject({ ...agentActionShape, action: z.literal("click"), elementId: identifierSchema }),
+  z.strictObject({ ...agentActionShape, action: z.literal("select"), elementId: identifierSchema,
+    value: z.string().max(512) }),
+  z.strictObject({ ...agentActionShape, action: z.literal("scroll"), elementId: identifierSchema.optional(),
+    direction: z.enum(["up", "down"]), distancePx: z.number().int().positive().max(5_000) }),
+  z.strictObject({ ...agentActionShape, action: z.literal("navigate"), url: absoluteUrlSchema }),
+]);
+
 export const browserErrorCodeSchema = z.enum([
   "CANCELLED",
   "COMMAND_REPLAY",
@@ -122,3 +136,4 @@ export type PageSnapshot = z.infer<typeof pageSnapshotSchema>;
 export type BrowserCommand = z.infer<typeof browserCommandSchema>;
 export type BrowserErrorCode = z.infer<typeof browserErrorCodeSchema>;
 export type BrowserResult = z.infer<typeof browserResultSchema>;
+export type AgentBrowserAction = z.infer<typeof agentBrowserActionSchema>;

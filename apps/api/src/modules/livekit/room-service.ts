@@ -71,7 +71,7 @@ export class LiveKitRoomService {
     return token.toJwt();
   }
 
-  async dispatchAgent(roomName: string, sessionId: string): Promise<string> {
+  async dispatchAgent(roomName: string, sessionId: string, agentToken?: string): Promise<string> {
     const room = z.string().regex(/^metamate-[0-9a-f-]{36}$/).parse(roomName);
     if (room !== `metamate-${z.uuid().parse(sessionId)}`) throw new Error("Session room mismatch");
     const existing = await this.gateway.agentDispatch.listDispatch(room);
@@ -79,7 +79,7 @@ export class LiveKitRoomService {
       throw new Error("Agent already dispatched for room");
     }
     const dispatch = await this.gateway.agentDispatch.createDispatch(room, this.config.LIVEKIT_AGENT_NAME, {
-      metadata: JSON.stringify({ sessionId }),
+      metadata: JSON.stringify({ sessionId, ...(agentToken ? { agentToken } : {}) }),
     });
     if (!dispatch.id) throw new Error("LiveKit did not acknowledge agent dispatch");
     return dispatch.id;

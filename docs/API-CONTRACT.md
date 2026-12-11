@@ -29,7 +29,7 @@ Runtime schemas and inferred TypeScript types are exported by `@metamate/shared`
 | GET | `/api/v1/auth/me` | user or service bearer token | Returns the server-derived principal and workspace scope. |
 | POST | `/api/v1/auth/logout` | user bearer token | Revokes the hashed session token. |
 
-Only token hashes are persisted. Service-principal tokens have explicit workspace, scope and expiry records. T02 exposes worker-scoped issuance; agent dispatch issuance remains internal until C04. Cross-workspace access and missing service scopes throw `FORBIDDEN`; route modules must call those guards before resource access.
+Only token hashes are persisted. Service-principal tokens have explicit workspace, scope and expiry records. T02 exposes worker-scoped issuance; C05 issues a separate 30-minute `agent:session:<sessionId>` credential internally and passes it in server-side LiveKit dispatch job metadata. The credential is never returned to a prospect, worker, browser page or model tool result. Dispatch failure revokes it. Cross-workspace access and missing service scopes throw `FORBIDDEN`; route modules must call those guards before resource access.
 
 ## Implemented in T02
 
@@ -65,6 +65,15 @@ Guest slugs are bearer grants; issue/resolve responses set `Cache-Control: no-st
 | POST | `/api/v1/sessions/:id/token` | active guest slug in body for `role:prospect`; paired worker bearer token for `role:worker` | Issues only a token for the persisted session room and matching participant role. Worker ID and workspace must match the paired credential and session assignment. Expert issuance awaits H02 invite acceptance. |
 
 All session/token responses set `Cache-Control: no-store`. Server startup leaves the session routes unavailable (`409`) if all four LiveKit configuration values are not supplied; no fake room is used. On room/dispatch/gateway preparation failure the session is recorded as failed and a still-leased reserved worker is released. Worker heartbeat cannot overwrite a server-held reservation with `ready` or `idle`. C04 does not assert capture readiness, agent voice or a `live` transition; these require T06/C05 and actual media evidence.
+
+## Implemented C05 browser tool gateway; voice acceptance pending
+
+| Method | Path | Authentication | Behavior |
+|---|---|---|---|
+| GET | `/api/v1/agent/sessions/:id/snapshot` | exact `agent:session:<id>` bearer | Requests a fresh sanitized snapshot from the assigned worker; returns it only for the active session and workspace. |
+| POST | `/api/v1/agent/sessions/:id/commands` | same agent bearer | Accepts a typed observed `click`, `select`, `scroll` or `navigate` action. Server checks the current snapshot and safe element/option, creates a correlated worker command, and returns the verified browser result plus a new snapshot when available. Stale IDs return `409`; forbidden roles/options return `403`. |
+
+The agent's tools expose only sanitized page text and safe controls to the approved model. They report success only when the worker's result is verified; webpage text remains untrusted. The real LiveKit agent job joined a room, but OpenAI Realtime returned `credit_balance_exhausted`, so no microphone publication or spoken-action acceptance is claimed.
 
 ## Implemented in H01
 

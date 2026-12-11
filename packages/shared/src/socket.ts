@@ -85,6 +85,11 @@ export const workerToApiEventSchema = z.discriminatedUnion("type", [
 export const apiToWorkerEventSchema = z.discriminatedUnion("type", [
   z.strictObject({
     ...sessionEventEnvelopeShape,
+    type: z.literal("product:observe"),
+    payload: z.strictObject({ workerId: identifierSchema }),
+  }),
+  z.strictObject({
+    ...sessionEventEnvelopeShape,
     type: z.literal("session:assigned"),
     payload: z.strictObject({
       workerId: identifierSchema,

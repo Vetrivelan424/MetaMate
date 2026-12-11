@@ -13,7 +13,7 @@ import { WorkerService } from "../src/modules/workers/worker-service.js";
 import { createDatabase } from "../src/database/client.js";
 import { runMigrations } from "../src/database/migrate.js";
 import { FICTIONAL_WORKSPACE_ID, seedFictionalWorkspace } from "../src/database/seed.js";
-import { browserWorkers, demoSessions } from "../src/database/schema.js";
+import { browserWorkers, demoSessions, servicePrincipals } from "../src/database/schema.js";
 
 type DatabaseHandle = ReturnType<typeof createDatabase>;
 
@@ -27,6 +27,8 @@ describe("C04 atomic session allocation", () => {
   let assigned: string[];
   let deleted: string[];
   let failRoom: boolean;
+  let failDispatch: boolean;
+  let agentCredential: string | undefined;
   let sessions: SessionService;
 
   beforeEach(async () => {
@@ -49,12 +51,17 @@ describe("C04 atomic session allocation", () => {
     assigned = [];
     deleted = [];
     failRoom = false;
+    failDispatch = false;
+    agentCredential = undefined;
     const rooms: Pick<LiveKitRoomService, "createRoom" | "deleteRoom" | "dispatchAgent" | "participantToken"> = {
       createRoom: (sessionId) => failRoom
         ? Promise.reject(new Error("provider unavailable"))
         : Promise.resolve(`metamate-${sessionId}`),
       deleteRoom: (roomName) => { deleted.push(roomName); return Promise.resolve(); },
-      dispatchAgent: () => Promise.resolve("dispatch-1"),
+      dispatchAgent: (_roomName, _sessionId, token) => {
+        agentCredential = token;
+        return failDispatch ? Promise.reject(new Error("dispatch unavailable")) : Promise.resolve("dispatch-1");
+      },
       participantToken: (_roomName, role, participantId) => Promise.resolve(`${role}:${participantId}`),
     };
     sessions = new SessionService(database.db, products, rooms, {
@@ -81,6 +88,10 @@ describe("C04 atomic session allocation", () => {
     const first = firstResult.value;
     expect(first.state).toBe("preparing");
     expect(first.workerId).toBe(workerId);
+    expect(agentCredential).toBeTruthy();
+    const agentPrincipal = await new AuthService(database.db).authenticateBearer(agentCredential ?? "");
+    expect(agentPrincipal).toMatchObject({ kind: "service", workspaceId: FICTIONAL_WORKSPACE_ID,
+      scopes: [`agent:session:${first.sessionId}`] });
     expect(assigned).toEqual([first.sessionId]);
     expect(await sessions.prospectToken(first.sessionId, linkSlug, randomUUID())).toMatch(/^prospect:/);
     expect(await sessions.workerToken(first.sessionId, FICTIONAL_WORKSPACE_ID, workerId)).toBe(`worker:${workerId}`);
@@ -104,6 +115,16 @@ describe("C04 atomic session allocation", () => {
     expect(assigned).toEqual([]);
     expect(deleted).toEqual([]);
     await expect(sessions.prospectToken(session?.id ?? "", linkSlug, randomUUID())).rejects.toMatchObject({ code: "INVALID_STATE" });
+  });
+
+  it("revokes the scoped agent credential if dispatch fails", async () => {
+    failDispatch = true;
+    await expect(sessions.start(linkSlug, randomUUID())).rejects.toThrow("dispatch unavailable");
+    expect(agentCredential).toBeTruthy();
+    await expect(new AuthService(database.db).authenticateBearer(agentCredential ?? ""))
+      .rejects.toMatchObject({ code: "AUTHENTICATION_REQUIRED" });
+    expect((await database.db.select().from(servicePrincipals).where(eq(servicePrincipals.name,
+      `agent:${(await database.db.select().from(demoSessions).get())?.id ?? ""}`)).get())?.revokedAt).toBeTruthy();
   });
 
   it("enforces consent and guest/worker authorization at session routes", async () => {

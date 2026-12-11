@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { dirname, resolve } from "node:path";
 
 import { createApp } from "./app.js";
+import type { AgentWorkerGateway } from "./modules/agent/agent-browser-service.js";
 import { loadApiConfig } from "./config/env.js";
 import { createDatabase } from "./database/client.js";
 import { runMigrations } from "./database/migrate.js";
@@ -34,7 +35,19 @@ const sessions = rooms ? new SessionService(database.db, products, rooms, {
   },
 }) : undefined;
 const invitations = rooms ? new InvitationService(database.db, products, new ExpertService(database.db), rooms) : undefined;
-const { app, workers } = createApp(database.db, sessions, invitations, config.allowedOrigins);
+const agentGateway: AgentWorkerGateway = {
+  execute: (workspaceId, command) => {
+    if (!workerGatewayRef.current) return Promise.reject(new Error("Worker gateway unavailable"));
+    return workerGatewayRef.current.execute(workspaceId, command);
+  },
+  latestSnapshot: (workspaceId, sessionId, workerId) =>
+    workerGatewayRef.current?.latestSnapshot(workspaceId, sessionId, workerId),
+  requestSnapshot: (workspaceId, sessionId, workerId) => {
+    if (!workerGatewayRef.current) return Promise.reject(new Error("Worker gateway unavailable"));
+    return workerGatewayRef.current.requestSnapshot(workspaceId, sessionId, workerId);
+  },
+};
+const { app, workers } = createApp(database.db, sessions, invitations, config.allowedOrigins, agentGateway);
 const httpServer = createServer(app);
 const workerGateway = new WorkerGateway(httpServer, workers, config.allowedOrigins);
 workerGatewayRef.current = workerGateway;

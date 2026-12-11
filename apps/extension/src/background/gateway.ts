@@ -3,8 +3,10 @@ import {
   authorizedOriginSchema,
   browserResultSchema,
   identifierSchema,
+  pageSnapshotSchema,
   type BrowserCommand,
   type BrowserResult,
+  type PageSnapshot,
 } from "@metamate/shared";
 import { io, type Socket } from "socket.io-client";
 import { z } from "zod";
@@ -35,7 +37,7 @@ let heartbeatTimer: ReturnType<typeof setInterval> | undefined;
 let assignedSessionId: string | undefined;
 const seenEvents = new Set<string>();
 
-function event(type: "worker:register" | "worker:heartbeat" | "browser:result", config: GatewayConfig,
+function event(type: "worker:register" | "worker:heartbeat" | "browser:result" | "product:snapshot", config: GatewayConfig,
   payload: unknown, sessionId?: string) {
   return { type, eventId: crypto.randomUUID(), timestamp: new Date().toISOString(),
     workspaceId: config.workspaceId, ...(sessionId ? { sessionId } : {}), payload };
@@ -56,6 +58,22 @@ function disconnect(): void {
 
 async function authorizedTab(config: GatewayConfig): Promise<boolean> {
   return verifiedLogiFlowLogin(config.tabId, config.authorizedOrigin);
+}
+
+async function sendSnapshot(config: GatewayConfig, connected: Socket): Promise<PageSnapshot> {
+  if (!assignedSessionId || !await authorizedTab(config)) throw new Error("Authorized session tab unavailable");
+  const response: { ok?: boolean; snapshot?: unknown } = await chrome.tabs.sendMessage(config.tabId,
+    { type: "metamate:observe" });
+  if (!response.ok) throw new Error("Product snapshot unavailable");
+  const snapshot = pageSnapshotSchema.parse(response.snapshot);
+  if (snapshot.sessionId !== assignedSessionId || snapshot.workerId !== config.workerId ||
+    snapshot.productId !== config.productId || new URL(snapshot.pageUrl).origin !== config.authorizedOrigin) {
+    throw new Error("Product snapshot scope mismatch");
+  }
+  const ack = await connected.timeout(5_000).emitWithAck("product:snapshot", event("product:snapshot", config,
+    snapshot, assignedSessionId)) as { ok?: boolean };
+  if (!ack.ok) throw new Error("Product snapshot rejected by gateway");
+  return snapshot;
 }
 
 async function register(config: GatewayConfig, connected: Socket): Promise<void> {
@@ -91,6 +109,8 @@ async function assigned(config: GatewayConfig, raw: unknown): Promise<void> {
   });
   assignedSessionId = assignment.sessionId;
   seenEvents.add(assignment.eventId);
+  if (!socket) throw new Error("Worker socket unavailable");
+  await sendSnapshot(config, socket);
   await state("Assigned and armed; click MetaMate on the product tab to share");
 }
 
@@ -105,6 +125,7 @@ async function execute(config: GatewayConfig, executor: Executor, raw: unknown):
   const result = browserResultSchema.parse(await executor(command));
   await socket.timeout(5_000).emitWithAck("browser:result", event("browser:result", config,
     result, assignedSessionId));
+  await sendSnapshot(config, socket);
 }
 
 function connect(config: GatewayConfig, executor: Executor): void {
@@ -137,6 +158,16 @@ function connect(config: GatewayConfig, executor: Executor): void {
   });
   current.on("browser:execute", (raw: unknown) => {
     void execute(config, executor, raw).catch(() => { void state("Browser command failed"); });
+  });
+  current.on("product:observe", (raw: unknown) => {
+    void (async () => {
+      const parsed = apiToWorkerEventSchema.safeParse(raw);
+      if (!parsed.success || parsed.data.type !== "product:observe" ||
+        parsed.data.workspaceId !== config.workspaceId || parsed.data.sessionId !== assignedSessionId ||
+        parsed.data.payload.workerId !== config.workerId || seenEvents.has(parsed.data.eventId)) return;
+      seenEvents.add(parsed.data.eventId);
+      await sendSnapshot(config, current);
+    })().catch(() => { void state("Product observation failed"); });
   });
 }
 

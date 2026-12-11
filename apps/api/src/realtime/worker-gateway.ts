@@ -5,7 +5,7 @@ import { Server, type Socket } from "socket.io";
 import { z } from "zod";
 
 import { apiToWorkerEventSchema, browserCommandSchema, workerToApiEventSchema } from "@metamate/shared";
-import type { BrowserCommand, BrowserResult, WorkerToApiEvent } from "@metamate/shared";
+import type { BrowserCommand, BrowserResult, PageSnapshot, WorkerToApiEvent } from "@metamate/shared";
 
 import { WORKER_LEASE_MS, WorkerService } from "../modules/workers/worker-service.js";
 
@@ -21,6 +21,7 @@ interface Connection {
   socket: Socket;
   workspaceId: string;
   productId: string;
+  authorizedOrigin: string;
   token: string;
   leaseExpiresAt: number;
   connectedAt: number;
@@ -38,11 +39,20 @@ interface PendingCommand {
   reject: (error: Error) => void;
 }
 
+interface PendingSnapshot {
+  promise: Promise<PageSnapshot>;
+  resolve: (snapshot: PageSnapshot) => void;
+  reject: (error: Error) => void;
+  timeout: ReturnType<typeof setTimeout>;
+}
+
 export class WorkerGateway {
   private readonly io: Server;
   private readonly connections = new Map<string, Connection>();
   private readonly pending = new Map<string, PendingCommand>();
   private readonly issuedCommandIds = new Set<string>();
+  private readonly snapshots = new Map<string, PageSnapshot>();
+  private readonly pendingSnapshots = new Map<string, PendingSnapshot>();
   private readonly leaseTimer: ReturnType<typeof setInterval>;
 
   public constructor(httpServer: HttpServer, private readonly workers: WorkerService, allowedOrigins: string[]) {
@@ -52,20 +62,23 @@ export class WorkerGateway {
         const handshake = handshakeSchema.parse(socket.handshake.auth);
         const worker = await this.workers.authenticate(handshake.token, handshake.workerId, handshake.workspaceId);
         if (this.connections.has(handshake.workerId)) throw new Error("Worker already connected");
-        (socket.data as { workerIdentity?: unknown }).workerIdentity = { handshake, productId: worker.productId };
+        (socket.data as { workerIdentity?: unknown }).workerIdentity = {
+          handshake, productId: worker.productId, authorizedOrigin: worker.authorizedOrigin,
+        };
         next();
       })().catch(() => { next(new Error("Worker authentication failed")); });
     });
     this.io.on("connection", (socket) => {
-      const identity = z.strictObject({ handshake: handshakeSchema, productId: z.string() })
+      const identity = z.strictObject({ handshake: handshakeSchema, productId: z.string(), authorizedOrigin: z.url() })
         .parse((socket.data as { workerIdentity?: unknown }).workerIdentity);
-      this.connect(socket, identity.handshake, identity.productId);
+      this.connect(socket, identity.handshake, identity.productId, identity.authorizedOrigin);
     });
     this.leaseTimer = setInterval(() => { void this.expireLeases(); }, 5_000);
     this.leaseTimer.unref();
   }
 
-  private connect(socket: Socket, identity: z.infer<typeof handshakeSchema>, productId: string): void {
+  private connect(socket: Socket, identity: z.infer<typeof handshakeSchema>, productId: string,
+    authorizedOrigin: string): void {
       if (this.connections.has(identity.workerId)) {
         socket.disconnect(true);
         return;
@@ -74,6 +87,7 @@ export class WorkerGateway {
         socket,
         workspaceId: identity.workspaceId,
         productId,
+        authorizedOrigin,
         token: identity.token,
         leaseExpiresAt: 0,
         connectedAt: Date.now(),
@@ -88,6 +102,9 @@ export class WorkerGateway {
       });
       socket.on("browser:result", (raw: unknown, ack?: Ack) => {
         void this.receive(identity.workerId, "browser:result", raw, ack);
+      });
+      socket.on("product:snapshot", (raw: unknown, ack?: Ack) => {
+        void this.receive(identity.workerId, "product:snapshot", raw, ack);
       });
       socket.on("disconnect", () => { void this.disconnect(identity.workerId, socket.id); });
   }
@@ -107,6 +124,20 @@ export class WorkerGateway {
         await this.refresh(workerId, connection, event.payload.state);
       } else if (event.type === "browser:result") {
         this.acceptResult(connection, event);
+      } else if (event.type === "product:snapshot") {
+        const snapshot = event.payload;
+        if (!connection.sessionId || event.sessionId !== connection.sessionId ||
+          snapshot.sessionId !== connection.sessionId || snapshot.workerId !== workerId ||
+          snapshot.productId !== connection.productId ||
+          new URL(snapshot.pageUrl).origin !== connection.authorizedOrigin ||
+          connection.leaseExpiresAt <= Date.now()) throw new Error("Snapshot scope mismatch");
+        this.snapshots.set(workerId, snapshot);
+        const pending = this.pendingSnapshots.get(workerId);
+        if (pending) {
+          clearTimeout(pending.timeout);
+          this.pendingSnapshots.delete(workerId);
+          pending.resolve(snapshot);
+        }
       } else {
         throw new Error("Event not supported yet");
       }
@@ -174,9 +205,48 @@ export class WorkerGateway {
     });
   }
 
+  public latestSnapshot(workspaceId: string, sessionId: string, workerId: string): PageSnapshot | undefined {
+    const connection = this.connections.get(workerId);
+    const snapshot = this.snapshots.get(workerId);
+    if (!connection || connection.workspaceId !== workspaceId || connection.sessionId !== sessionId ||
+      connection.leaseExpiresAt <= Date.now() || snapshot?.sessionId !== sessionId) return undefined;
+    return snapshot;
+  }
+
+  public requestSnapshot(workspaceId: string, sessionId: string, workerId: string): Promise<PageSnapshot> {
+    const connection = this.connections.get(workerId);
+    if (!connection || connection.workspaceId !== workspaceId || connection.sessionId !== sessionId ||
+      connection.leaseExpiresAt <= Date.now()) return Promise.reject(new Error("Worker scope unavailable"));
+    const existing = this.pendingSnapshots.get(workerId);
+    if (existing) return existing.promise;
+    let resolveSnapshot!: (snapshot: PageSnapshot) => void;
+    let rejectSnapshot!: (error: Error) => void;
+    const promise = new Promise<PageSnapshot>((resolve, reject) => {
+      resolveSnapshot = resolve;
+      rejectSnapshot = reject;
+    });
+    const timeout = setTimeout(() => {
+      this.pendingSnapshots.delete(workerId);
+      rejectSnapshot(new Error("Product observation timed out"));
+    }, 8_000);
+    this.pendingSnapshots.set(workerId, { promise, resolve: resolveSnapshot, reject: rejectSnapshot, timeout });
+    connection.socket.emit("product:observe", apiToWorkerEventSchema.parse({
+      type: "product:observe", eventId: randomUUID(), timestamp: new Date().toISOString(),
+      workspaceId, sessionId, payload: { workerId },
+    }));
+    return promise;
+  }
+
   private async disconnect(workerId: string, socketId: string): Promise<void> {
     const connection = this.connections.get(workerId);
     if (!connection || connection.socket.id !== socketId) return;
+    this.snapshots.delete(workerId);
+    const pendingSnapshot = this.pendingSnapshots.get(workerId);
+    if (pendingSnapshot) {
+      clearTimeout(pendingSnapshot.timeout);
+      this.pendingSnapshots.delete(workerId);
+      pendingSnapshot.reject(new Error("Worker disconnected before observation"));
+    }
     this.connections.delete(workerId);
     for (const [commandId, pending] of this.pending) {
       if (pending.workerId === workerId) {

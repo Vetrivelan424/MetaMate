@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { TrackSource } from "@livekit/protocol";
 import { LiveKitAPI } from "livekit-server-sdk";
 import { chromium } from "playwright-core";
-import { registeredProductSchema, workerPairingResponseSchema } from "@metamate/shared";
+import { pageSnapshotSchema, registeredProductSchema, workerPairingResponseSchema } from "@metamate/shared";
 
 import { createApp } from "../src/app.js";
 import { createDatabase } from "../src/database/client.js";
@@ -62,6 +62,7 @@ const apiUrl = `http://127.0.0.1:${String(apiPort)}`;
 const profile = await mkdtemp(join(tmpdir(), "metamate-g1-live-"));
 const extensionPath = fileURLToPath(new URL("../../extension/dist/", import.meta.url));
 const productPath = fileURLToPath(new URL("../../demo-product/dist/server.js", import.meta.url));
+const agentPath = fileURLToPath(new URL("../../agent/dist/server.js", import.meta.url));
 const vitePath = fileURLToPath(new URL("../../web/node_modules/vite/bin/vite.js", import.meta.url));
 const email = "g1-operator@example.test";
 const password = randomBytes(24).toString("hex");
@@ -80,6 +81,8 @@ let httpServer: ReturnType<typeof createServer> | undefined;
 let workerBrowser: Awaited<ReturnType<typeof chromium.launchPersistentContext>> | undefined;
 let viewerBrowser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
 let roomName: string | undefined;
+let agentProcess: ReturnType<typeof spawn> | undefined;
+let agentLog = "";
 
 try {
   await runMigrations(database.db);
@@ -91,13 +94,34 @@ try {
   });
   const link = await products.createLink(FICTIONAL_WORKSPACE_ID, product.id);
   const gatewayRef: { current?: WorkerGateway } = {};
-  const sessions = new SessionService(database.db, products, rooms, {
+  let agentToken: string | undefined;
+  const sessionRooms: Pick<LiveKitRoomService, "createRoom" | "deleteRoom" | "dispatchAgent" | "participantToken"> = {
+    createRoom: (sessionId) => rooms.createRoom(sessionId),
+    deleteRoom: (name) => rooms.deleteRoom(name),
+    dispatchAgent: (name, sessionId, token) => {
+      agentToken = token;
+      return rooms.dispatchAgent(name, sessionId, token);
+    },
+    participantToken: (name, role, participantId) => rooms.participantToken(name, role, participantId),
+  };
+  const sessions = new SessionService(database.db, products, sessionRooms, {
     assignSession: (workspaceId, workerId, sessionId, productId, assignedRoom) => {
       if (!gatewayRef.current) throw new Error("Worker gateway not ready");
       gatewayRef.current.assignSession(workspaceId, workerId, sessionId, productId, assignedRoom);
     },
   });
-  const api = createApp(database.db, sessions, undefined, [webOrigin]);
+  const api = createApp(database.db, sessions, undefined, [webOrigin], {
+    execute: (workspaceId, command) => {
+      if (!gatewayRef.current) return Promise.reject(new Error("Worker gateway not ready"));
+      return gatewayRef.current.execute(workspaceId, command);
+    },
+    latestSnapshot: (workspaceId, sessionId, workerId) =>
+      gatewayRef.current?.latestSnapshot(workspaceId, sessionId, workerId),
+    requestSnapshot: (workspaceId, sessionId, workerId) => {
+      if (!gatewayRef.current) return Promise.reject(new Error("Worker gateway not ready"));
+      return gatewayRef.current.requestSnapshot(workspaceId, sessionId, workerId);
+    },
+  });
   const studioPassword = randomBytes(24).toString("hex");
   await api.auth.provisionWorkspaceUser({
     workspaceId: FICTIONAL_WORKSPACE_ID, email: "studio-admin@example.test",
@@ -110,6 +134,28 @@ try {
   const address = httpServer.address();
   if (!address || typeof address === "string") throw new Error("API port unavailable");
   assert.equal(address.port, apiPort);
+  if (process.argv.includes("--agent-join")) {
+    agentProcess = spawn(process.execPath, [agentPath, "dev"], {
+      cwd: fileURLToPath(new URL("../../agent/", import.meta.url)),
+      env: { ...process.env, METAMATE_API_URL: apiUrl }, stdio: ["ignore", "pipe", "pipe"],
+    });
+    await new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(() => { reject(new Error("Agent worker registration timed out")); }, 45_000);
+      const onOutput = (chunk: Buffer) => {
+        agentLog = (agentLog + chunk.toString()).slice(-12_000);
+        if (chunk.toString().includes("registered worker")) {
+          clearTimeout(timeout);
+          resolve();
+        }
+      };
+      agentProcess?.stdout?.on("data", onOutput);
+      agentProcess?.stderr?.on("data", onOutput);
+      agentProcess?.once("exit", () => {
+        clearTimeout(timeout);
+        reject(new Error("Agent worker exited before registration"));
+      });
+    });
+  }
   const paired = await api.workers.pair(FICTIONAL_WORKSPACE_ID, {
     productId: product.id, authorizedOrigin: productOrigin,
   });
@@ -226,6 +272,20 @@ try {
   } else {
   const started = await sessions.start(link.slug, randomUUID());
   roomName = started.roomName;
+  if (process.argv.includes("--agent-join")) {
+    try {
+      await waitFor(async () => (await livekit.room.listParticipants(started.roomName))
+        .some((item) => item.tracks.some((track) => track.source === TrackSource.MICROPHONE)),
+      "real agent microphone publication", 60_000);
+    } catch (error) {
+      const participants = await livekit.room.listParticipants(started.roomName);
+      const redacted = agentLog.replaceAll(agentToken ?? "not-a-token", "[agent credential redacted]")
+        .replace(/[A-Za-z0-9_-]{40,}/g, "[long value redacted]");
+      console.error(`Agent join diagnostics: ${String(participants.length)} room participants; worker exit ${String(agentProcess?.exitCode)}; recent worker output:\n${redacted.slice(-4_000)}`);
+      throw error;
+    }
+    console.log("C05 voice startup subset passed: the explicitly dispatched LiveKit agent joined the real room and published a microphone track. No spoken user request was tested.");
+  }
   await waitFor(async () => extensionWorker.evaluate(async () => {
     const browserApi = (globalThis as unknown as { chrome: { storage: { session: {
       get: (key: string) => Promise<{ captureState?: { state?: string } }>;
@@ -247,7 +307,43 @@ try {
   assert.equal(observed.success, true);
   assert.equal(observed.verified, true);
   assert.ok(observed.newSnapshotId && observed.newSnapshotId !== transportSnapshot.snapshotId);
-  if (process.argv.includes("--transport-only")) {
+  if (process.argv.includes("--agent-browser")) {
+    assert.ok(agentToken, "Session did not issue an agent-only credential");
+    const browserPath = `${apiUrl}/api/v1/agent/sessions/${started.sessionId}`;
+    const unauthorized = await fetch(`${browserPath}/snapshot`, {
+      headers: { authorization: `Bearer ${paired.token}` },
+    });
+    assert.equal(unauthorized.status, 403, "Worker token reached agent-only browser route");
+    const snapshotResponse = await fetch(`${browserPath}/snapshot`, {
+      headers: { authorization: `Bearer ${agentToken}` },
+    });
+    assert.equal(snapshotResponse.status, 200);
+    const body: unknown = await snapshotResponse.json();
+    const latest = pageSnapshotSchema.parse((body as { data?: unknown }).data);
+    assert.equal(latest.sessionId, started.sessionId);
+    const reports = latest.discoveredElements.find((item) => item.label === "Reports");
+    assert.ok(reports);
+    assert.ok(reports.allowedActions.includes("click"));
+    const stale = await fetch(`${browserPath}/commands`, {
+      method: "POST", headers: { authorization: `Bearer ${agentToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ action: "click", snapshotId: randomUUID(), elementId: reports.id }),
+    });
+    assert.equal(stale.status, 409, "Stale agent snapshot was accepted");
+    const actionResponse = await fetch(`${browserPath}/commands`, {
+      method: "POST", headers: { authorization: `Bearer ${agentToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ action: "click", snapshotId: latest.snapshotId,
+        elementId: reports.id, expectedOutcome: "Shipment status" }),
+    });
+    assert.equal(actionResponse.status, 200);
+    const actionBody: unknown = await actionResponse.json();
+    const actionData = (actionBody as { data?: { result?: { success?: boolean; verified?: boolean;
+      currentUrl?: string }; snapshot?: { snapshotId?: string } } }).data;
+    assert.equal(actionData?.result?.success, true);
+    assert.equal(actionData.result.verified, true);
+    assert.ok(actionData.snapshot?.snapshotId && actionData.snapshot.snapshotId !== latest.snapshotId);
+    await productPage.waitForURL("**/reports");
+    console.log("C05 browser gateway subset passed: scoped agent credential read fresh LogiFlow snapshot and requested a verified Reports action through API and paired MV3 worker. No AI speech was tested.");
+  } else if (process.argv.includes("--transport-only")) {
     console.log("G1 transport subset passed: authenticated API-to-extension observe command returned fresh verified LogiFlow evidence. Live media remains unverified in this run.");
   } else {
   await productPage.bringToFront();
@@ -297,6 +393,7 @@ try {
   }
   }
 } finally {
+  agentProcess?.kill();
   await viewerBrowser?.close();
   await workerBrowser?.close();
   await gateway?.close();

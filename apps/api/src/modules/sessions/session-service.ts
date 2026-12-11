@@ -5,6 +5,7 @@ import { and, eq, gt, isNull } from "drizzle-orm";
 import type { Database } from "../../database/client.js";
 import { browserWorkers, demoLinks, demoSessions } from "../../database/schema.js";
 import type { LiveKitRoomService } from "../livekit/room-service.js";
+import { AuthService } from "../auth/auth-service.js";
 import { ProductService } from "../products/product-service.js";
 
 export class SessionError extends Error {
@@ -19,12 +20,13 @@ export interface SessionWorkerGateway {
 }
 
 export class SessionService {
+  private readonly auth: AuthService;
   constructor(
     private readonly db: Database,
     private readonly products: ProductService,
     private readonly rooms: Pick<LiveKitRoomService, "createRoom" | "deleteRoom" | "dispatchAgent" | "participantToken">,
     private readonly gateway: SessionWorkerGateway,
-  ) {}
+  ) { this.auth = new AuthService(db); }
 
   async start(slug: string, participantId: string) {
     const link = await this.products.getActiveLink(slug);
@@ -64,14 +66,21 @@ export class SessionService {
     });
 
     let roomCreated = false;
+    let agentPrincipalId: string | undefined;
     try {
       if (await this.rooms.createRoom(sessionId) !== roomName) throw new Error("Unexpected room name");
       roomCreated = true;
-      const dispatchId = await this.rooms.dispatchAgent(roomName, sessionId);
+      const agentAccess = await this.auth.issueServiceToken({
+        workspaceId: link.workspaceId, name: `agent:${sessionId}`,
+        scopes: [`agent:session:${sessionId}`], lifetimeSeconds: 30 * 60,
+      });
+      agentPrincipalId = agentAccess.servicePrincipalId;
+      const dispatchId = await this.rooms.dispatchAgent(roomName, sessionId, agentAccess.token);
       const token = await this.rooms.participantToken(roomName, "prospect", participantId);
       this.gateway.assignSession(link.workspaceId, workerId, sessionId, link.productId, roomName);
       return { sessionId, roomName, state: "preparing" as const, workerId, dispatchId, token };
     } catch (error) {
+      if (agentPrincipalId) await this.auth.revokeServicePrincipal(agentPrincipalId);
       await this.db.update(demoSessions).set({ state: "failed", failureCode: "PREPARATION_FAILED" })
         .where(eq(demoSessions.id, sessionId)).run();
       await this.db.update(browserWorkers).set({ state: "ready" }).where(and(

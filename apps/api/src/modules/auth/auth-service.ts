@@ -217,6 +217,11 @@ export class AuthService {
       .where(eq(authSessions.tokenHash, hashToken(token)))
       .run();
   }
+
+  public async revokeServicePrincipal(servicePrincipalId: string): Promise<void> {
+    await this.db.update(servicePrincipals).set({ revokedAt: new Date().toISOString() })
+      .where(eq(servicePrincipals.id, servicePrincipalId)).run();
+  }
 }
 
 export const assertWorkspaceAccess = (

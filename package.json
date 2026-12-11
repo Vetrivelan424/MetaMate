@@ -10,7 +10,7 @@
     "pnpm": ">=10.0.0 <11"
   },
   "scripts": {
-    "dev": "pnpm --parallel --recursive --if-present run dev",
+    "dev": "node --env-file=.env scripts/start-demo.mjs",
     "lint": "eslint eslint.config.mjs scripts --max-warnings 0 && pnpm --recursive --if-present run lint",
     "typecheck": "pnpm --filter @metamate/shared run build && pnpm --recursive --if-present run typecheck",
     "test": "pnpm --filter @metamate/shared run build && pnpm --recursive --if-present run test",

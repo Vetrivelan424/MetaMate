@@ -8,15 +8,20 @@ export const livekitUrl = (import.meta.env.VITE_LIVEKIT_URL as string | undefine
 export async function apiRequest<T>(
   path: string, schema: z.ZodType<T>, options: { method?: string; body?: unknown; token?: string } = {},
 ): Promise<T> {
-  const response = await fetch(`${apiUrl}${path}`, {
-    method: options.method ?? "GET",
-    headers: {
-      ...(options.body === undefined ? {} : { "content-type": "application/json" }),
-      ...(options.token ? { authorization: `Bearer ${options.token}` } : {}),
-    },
-    ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-    cache: "no-store",
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${apiUrl}${path}`, {
+      method: options.method ?? "GET",
+      headers: {
+        ...(options.body === undefined ? {} : { "content-type": "application/json" }),
+        ...(options.token ? { authorization: `Bearer ${options.token}` } : {}),
+      },
+      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+      cache: "no-store",
+    });
+  } catch {
+    throw new Error(`Unable to reach the MetaMate API at ${apiUrl}. Start the demo services and try again.`);
+  }
   const body: unknown = await response.json();
   if (!response.ok) {
     const failure = apiErrorResponseSchema.safeParse(body);

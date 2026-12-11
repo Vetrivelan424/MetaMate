@@ -2,7 +2,7 @@ import { initializeLogger, llm } from "@livekit/agents";
 import * as google from "@livekit/agents-plugin-google";
 
 import { loadAgentConfig } from "../src/config.ts";
-import { KokoroTTS } from "../src/kokoro-tts.ts";
+import { KokoroNodeTTS } from "../src/kokoro-node-tts.ts";
 
 initializeLogger({ pretty: false, level: "fatal" });
 try {
@@ -41,7 +41,7 @@ try {
     } finally { stream.close(); }
   })());
   checks.push((async () => {
-    const tts = new KokoroTTS(config);
+    const tts = new KokoroNodeTTS(config);
     // Never log the response body or generated speech text.
     tts.on("error", () => undefined);
     try {
@@ -51,7 +51,7 @@ try {
       if (stream.error || !samples) throw new Error("No valid PCM");
       console.log(`Local Kokoro synthesized ${samples} samples at 24000 Hz (mono PCM).`);
     } catch {
-      console.error("Local Kokoro synthesis failed. Start Docker Desktop, then docker compose -f apps/agent/compose.kokoro.yaml up -d. Check the configured local URL and voice.");
+      console.error("Local Kokoro synthesis failed. Check model download access, CPU runtime, and configured voice.");
       process.exitCode = 1;
     } finally { await tts.close(); }
   })());

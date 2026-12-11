@@ -7,7 +7,7 @@ import { z } from "zod";
 import { AgentBrowserClient } from "./browser-client.js";
 import { createBrowserTools } from "./browser-tools.js";
 import { loadAgentConfig } from "./config.js";
-import { KokoroTTS } from "./kokoro-tts.js";
+import { KokoroNodeTTS } from "./kokoro-node-tts.js";
 
 const config = loadAgentConfig();
 
@@ -23,7 +23,7 @@ export default defineAgent({
         mode: "verbatim", language: "en-US",
       }),
       llm: new google.LLM({ model: config.AI_MODEL, apiKey: config.GOOGLE_API_KEY }),
-      tts: new KokoroTTS(config),
+      tts: new KokoroNodeTTS(config),
       // The SDK supplies bundled local Silero VAD. No hosted turn detector is needed.
       turnHandling: { turnDetection: "vad" },
       ttsReadIdleTimeout: config.KOKORO_TIMEOUT_MS,

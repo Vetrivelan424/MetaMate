@@ -1,4 +1,6 @@
 import { fileURLToPath } from "node:url";
+import { appendFile, mkdir } from "node:fs/promises";
+import { dirname } from "node:path";
 
 import { ServerOptions, cli, defineAgent, voice } from "@livekit/agents";
 import * as google from "@livekit/agents-plugin-google";
@@ -11,7 +13,16 @@ import { KokoroNodeTTS } from "./kokoro-node-tts.js";
 
 const config = loadAgentConfig();
 
-export default defineAgent({
+const diagnosticsFile = fileURLToPath(new URL("../test-results/runtime-errors.jsonl", import.meta.url));
+
+export default defineAgent<{ tts: KokoroNodeTTS }>({
+  prewarm: async (process) => {
+    const tts = new KokoroNodeTTS(config);
+    // Finish the model download and first inference before accepting microphone input.
+    await tts.generate("Ready.", AbortSignal.timeout(120_000));
+    process.userData.tts = tts;
+    console.log("MetaMate local voice warmed and ready.");
+  },
   entry: async (context) => {
     const metadata = z.strictObject({ sessionId: z.uuid(), agentToken: z.string().min(20) })
       .parse(JSON.parse(context.job.metadata) as unknown);
@@ -23,17 +34,44 @@ export default defineAgent({
         mode: "verbatim", language: "en-US",
       }),
       llm: new google.LLM({ model: config.AI_MODEL, apiKey: config.GOOGLE_API_KEY }),
-      tts: new KokoroNodeTTS(config),
+      tts: context.proc.userData.tts,
       // The SDK supplies bundled local Silero VAD. No hosted turn detector is needed.
       turnHandling: { turnDetection: "vad" },
       ttsReadIdleTimeout: config.KOKORO_TIMEOUT_MS,
+      // The forwarding timeout is separate from the TTS reader timeout in this SDK.
+      forwardAudioIdleTimeout: config.KOKORO_TIMEOUT_MS,
     });
     // Local stdout evidence only: role text is truncated; tool outputs log just the verified flag.
     const evidence = (kind: string, data: object) => {
       console.log(`metamate:evidence ${JSON.stringify({ kind, sessionId: metadata.sessionId, at: new Date().toISOString(), ...data })}`);
     };
+    const reportAvailability = (state: "ready" | "unavailable") => {
+      void context.room.localParticipant?.publishData(new TextEncoder().encode(state), {
+        reliable: true, topic: "metamate.agent-status",
+      }).catch(() => undefined);
+    };
+    session.on(voice.AgentSessionEventTypes.Error, (event) => {
+      const raw = "error" in event.error ? event.error.error : new Error("Interruption detection failed");
+      let message = raw.message;
+      for (const secret of [config.GOOGLE_API_KEY, config.LIVEKIT_API_KEY, config.LIVEKIT_API_SECRET, metadata.agentToken]) {
+        message = message.replaceAll(secret, "[redacted]");
+      }
+      const diagnostic = { at: new Date().toISOString(), sessionId: metadata.sessionId,
+        stage: event.error.type, recoverable: event.error.recoverable, name: raw.name, message: message.slice(0, 1_000) };
+      console.error("metamate:runtime-error", JSON.stringify(diagnostic));
+      void mkdir(dirname(diagnosticsFile), { recursive: true })
+        .then(() => appendFile(diagnosticsFile, `${JSON.stringify(diagnostic)}\n`)).catch(() => undefined);
+      // SDK retries can recover; do not leave a permanent failure notice for each retry.
+      if (!event.error.recoverable) reportAvailability("unavailable");
+    });
+    session.on(voice.AgentSessionEventTypes.MetricsCollected, (event) => {
+      if (event.metrics.type === "tts_metrics" && event.metrics.audioDurationMs > 0) reportAvailability("ready");
+    });
     session.on(voice.AgentSessionEventTypes.UserInputTranscribed, (event) => {
-      if (event.isFinal) evidence("user_transcript", { text: event.transcript.slice(0, 300) });
+      if (event.isFinal) {
+        reportAvailability("ready");
+        evidence("user_transcript", { text: event.transcript.slice(0, 300) });
+      }
     });
     session.on(voice.AgentSessionEventTypes.ConversationItemAdded, (event) => {
       if (event.item.type === "message") {
@@ -56,12 +94,13 @@ export default defineAgent({
       room: context.room,
     });
     await context.connect();
-    await session.generateReply({ instructions: "Introduce yourself briefly and ask what outcome the prospect wants to see." });
+    session.say("Hi, I'm MetaMate. Turn on your microphone and tell me what you would like to see in LogiFlow.");
   },
 });
 
 cli.runApp(new ServerOptions({
   agent: fileURLToPath(import.meta.url),
   agentName: config.LIVEKIT_AGENT_NAME,
-  initializeProcessTimeout: 60_000,
+  initializeProcessTimeout: 150_000,
+  numIdleProcesses: 0,
 }));

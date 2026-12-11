@@ -36,7 +36,7 @@ async function freePort(): Promise<number> {
 }
 
 async function waitForHttp(url: string): Promise<void> {
-  for (let attempt = 0; attempt < 60; attempt += 1) {
+  for (let attempt = 0; attempt < 150; attempt += 1) {
     try { if ((await fetch(url, { signal: AbortSignal.timeout(500) })).ok) return; }
     catch { /* local service is starting */ }
     await new Promise<void>((resolve) => { setTimeout(resolve, 200); });
@@ -80,7 +80,11 @@ const productProcess = spawn(process.execPath, [productPath], {
     LOGIFLOW_DATABASE_URL: "file::memory:", LOGIFLOW_DEMO_EMAIL: email, LOGIFLOW_DEMO_PASSWORD: password },
   stdio: "ignore",
 });
-const preview = spawn(process.execPath, [vitePath, "dev", "--host", "127.0.0.1", "--port", String(webPort), "--strictPort"], {
+// This isolated test uses a separate port and may run alongside the operator's dev server.
+// Transport checks inject their room connection directly and need no web API calls.
+// Use built assets there to avoid a second optimizer competing with the operator's dev server.
+const previewMode = process.argv.includes("--transport-only") ? ["preview"] : ["dev", "--bypass-lock"];
+const preview = spawn(process.execPath, [vitePath, ...previewMode, "--host", "127.0.0.1", "--port", String(webPort), "--strictPort"], {
   cwd: fileURLToPath(new URL("../../web/", import.meta.url)), stdio: "ignore",
   env: { ...process.env, VITE_API_URL: apiUrl, VITE_LIVEKIT_URL: config.LIVEKIT_URL },
 });
@@ -168,7 +172,7 @@ try {
       env: { ...process.env, METAMATE_API_URL: apiUrl }, stdio: ["ignore", "pipe", "pipe"],
     });
     await new Promise<void>((resolve, reject) => {
-      const timeout = setTimeout(() => { reject(new Error("Agent worker registration timed out")); }, 45_000);
+      const timeout = setTimeout(() => { reject(new Error("Agent worker registration timed out")); }, 90_000);
       const onOutput = (chunk: Buffer) => {
         agentLog = (agentLog + chunk.toString()).slice(-60_000);
         agentFullLog += chunk.toString();
@@ -189,7 +193,7 @@ try {
     productId: product.id, authorizedOrigin: productOrigin,
   });
   workerBrowser = await chromium.launchPersistentContext(profile, {
-    channel: "chrome", headless: false,
+    channel: "chromium", headless: process.argv.includes("--transport-only") && !humanVoice,
     args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],
   });
   const extensionWorker = workerBrowser.serviceWorkers()[0] ?? await workerBrowser.waitForEvent("serviceworker");
@@ -332,9 +336,9 @@ try {
   const started = await sessions.start(link.slug, randomUUID());
   roomName = started.roomName;
   if (process.argv.includes("--agent-join")) {
-    viewerBrowser = await chromium.launch({ channel: "chrome", headless: !humanVoice,
+    viewerBrowser = await chromium.launch({ channel: "chromium", headless: !humanVoice,
       ...(humanVoice ? { args: ["--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"] } : {}),
-      ...(spokenSmoke ? { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
+      ...(spokenSmoke ? { args: ["--autoplay-policy=no-user-gesture-required", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
         `--use-file-for-fake-audio-capture=${spokenAudioFile}%noloop`] } : {}),
     });
     const agentViewer = await viewerBrowser.newPage();
@@ -343,11 +347,36 @@ try {
     }, { url: config.LIVEKIT_URL, token: started.token, id: started.sessionId });
     await agentViewer.goto(`${webOrigin}/meeting`);
     await agentViewer.waitForFunction(() =>
-      document.querySelector(".meeting-status")?.textContent === "Connected", undefined, { timeout: 20_000 });
+      document.querySelector(".meeting-status")?.textContent === "Connected", undefined, { timeout: 60_000 });
+    if (spokenSmoke) {
+      await agentViewer.evaluate(() => {
+        const probe = { lastSoundAt: 0, peak: 0 };
+        Object.assign(window, { metamateAudioProbe: probe });
+        const context = new AudioContext();
+        const connected = new Set<HTMLAudioElement>();
+        const analysers: AnalyserNode[] = [];
+        setInterval(() => {
+          for (const audio of document.querySelectorAll<HTMLAudioElement>(".meeting-audio audio")) {
+            if (connected.has(audio) || !(audio.srcObject instanceof MediaStream)) continue;
+            const analyser = context.createAnalyser();
+            context.createMediaStreamSource(audio.srcObject).connect(analyser);
+            analysers.push(analyser); connected.add(audio);
+          }
+          for (const analyser of analysers) {
+            const samples = new Float32Array(analyser.fftSize);
+            analyser.getFloatTimeDomainData(samples);
+            const peak = samples.reduce((max, value) => Math.max(max, Math.abs(value)), 0);
+            probe.peak = Math.max(probe.peak, peak);
+            if (peak > 0.001) probe.lastSoundAt = Date.now();
+          }
+        }, 50);
+        void context.resume();
+      });
+    }
     try {
       await waitFor(async () => (await livekit.room.listParticipants(started.roomName))
         .some((item) => item.tracks.some((track) => track.source === TrackSource.MICROPHONE)),
-      "real agent microphone publication", 90_000);
+      "real agent microphone publication", 180_000);
     } catch (error) {
       const participants = await livekit.room.listParticipants(started.roomName);
       const redacted = agentLog.replaceAll(agentToken ?? "not-a-token", "[agent credential redacted]")
@@ -399,7 +428,13 @@ try {
         console.error(`Synthetic speech diagnostics: ${JSON.stringify(tracks)}; product URL ${productPage.url()}; recent worker output:\n${redacted.slice(-5_000)}`);
         throw error;
       }
-      await awaitVerifiedReply("agent reply after verified action", 45_000);
+      const actionCompletedAt = Date.now();
+      await awaitVerifiedReply("agent reply after verified action", 90_000);
+      await agentViewer.waitForFunction((completedAt) => {
+        const probe = (window as unknown as { metamateAudioProbe?: { lastSoundAt: number } }).metamateAudioProbe;
+        return !!probe && probe.lastSoundAt > completedAt;
+      }, actionCompletedAt, { timeout: 45_000 });
+      console.log("Guest received non-silent reply audio after the Reports navigation (Web Audio measurement).");
     }
   }
   await waitFor(async () => extensionWorker.evaluate(async () => {

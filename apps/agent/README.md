@@ -8,6 +8,12 @@ The pinned LiveKit Google plugin supplies transcription and text tool calling. T
 
 No Docker service is required. On first synthesis the model is downloaded from Hugging Face into the system temporary directory; allow time and network access for the initial download. Subsequent requests use the cached model while it remains on disk.
 
+Kokoro runs in a dedicated Node worker with a single inference thread so speech synthesis does not block microphone processing. Keep `scripts/kokoro-worker.mjs` alongside the built `dist` directory. Both LiveKit audio timeouts use `KOKORO_TIMEOUT_MS` to allow for local cold starts.
+
+The job warms the voice model before joining the call. Wait for the guide to join before speaking. Normal interruptions cancel only the current utterance; actual runtime failures are recorded with redacted credentials in ignored `test-results/runtime-errors.jsonl`. A previously closed call requires a fresh guest session. Synthesis can still take tens of seconds on a busy host.
+
+Set a unique `LIVEKIT_AGENT_NAME` for each developer machine, using the same root `.env` for its API and agent. Workers sharing a name on the same LiveKit project compete for dispatches.
+
 Keep the existing Google and LiveKit credentials in the ignored root `.env`. Configure these non-secret settings:
 
 ```dotenv
@@ -34,4 +40,4 @@ The provider check fetches Gemini model metadata, requests a small real Gemini t
 - Voice/language quality varies. The default `af_heart` voice and recognition settings target English. Tamil and other languages must not be promised without a suitable model/voice and actual testing; check upstream language support.
 - This pipeline transcribes completed speech segments before producing text/tool responses. Its latency and interruptions can differ from Gemini's native-audio Live pipeline. Interruption and goal-change acceptance remain C06.
 - Microphone audio still goes to Gemini under the consented demo flow; adding local TTS does not make the call fully offline/private.
-- The HTTP fixture tests cover the older server adapter, not the Node implementation. Provider checks do not prove audible quality, a LiveKit speech exchange or spoken browser navigation. C05 stays unchecked until the actual natural-spoken acceptance passes.
+- Node adapter tests cover PCM conversion, worker reuse, model errors and cancellation using fixture audio. The live spoken harness additionally checks guest-received non-silent audio after verified navigation. These checks do not prove human speech recognition quality or a person's assessment of the reply. C05 stays unchecked until natural spoken acceptance passes.

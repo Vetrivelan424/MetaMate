@@ -10,6 +10,7 @@
     "lint": "eslint src tests drizzle.config.ts --max-warnings 0",
     "livekit:smoke": "node --env-file=../../.env --import tsx tests/livekit-live-smoke.ts",
     "meeting:live-smoke": "node --env-file=../../.env --import tsx tests/meeting-live-smoke.ts",
+    "capture:live-operator": "node --env-file=../../.env --import tsx tests/capture-live-operator.ts",
     "start": "node dist/server.js",
     "test": "vitest run",
     "typecheck": "tsc --noEmit --project tsconfig.json"

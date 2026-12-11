@@ -16,6 +16,7 @@
     "service_worker": "background.js",
     "type": "module"
   },
+  "options_page": "setup.html",
   "action": {
     "default_title": "MetaMate Worker"
   }

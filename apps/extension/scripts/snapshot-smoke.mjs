@@ -137,14 +137,18 @@ try {
     return tabs.find((tab) => tab.url?.startsWith(origin))?.id;
   }, baseUrl);
   assert.ok(tabId);
-  const armedCapture = await controlPage.evaluate((configuration) => chrome.runtime.sendMessage({
-    type: "metamate:capture-configure", configuration,
-  }), {
-    tabId, authorizedOrigin: baseUrl, sessionId: scope.sessionId, workerId: scope.workerId,
-    livekitUrl: "wss://capture-smoke.invalid", workerToken: "capture-smoke-token-placeholder",
-  });
-  assert.equal(armedCapture.ok, true);
+  const setupPage = await context.newPage();
+  await setupPage.goto(`chrome-extension://${new URL(worker.url()).host}/setup.html`);
+  await setupPage.getByLabel("Product tab").selectOption(String(tabId));
+  await setupPage.getByLabel("Session ID").fill(scope.sessionId);
+  await setupPage.getByLabel("Product ID").fill(scope.productId);
+  await setupPage.getByLabel("Worker ID").fill(scope.workerId);
+  await setupPage.getByLabel("LiveKit URL").fill("wss://capture-smoke.invalid");
+  await setupPage.getByLabel("Scoped worker meeting token").fill("capture-smoke-token-placeholder");
+  await setupPage.getByRole("button", { name: "Arm selected tab" }).click();
+  await setupPage.locator("#status").filter({ hasText: "Armed" }).waitFor();
   assert.equal((await worker.evaluate(() => chrome.storage.session.get("captureState"))).captureState.state, "armed");
+  assert.equal(await setupPage.getByLabel("Scoped worker meeting token").inputValue(), "");
   await page.goto(`http://localhost:${port}/login`);
   await page.waitForTimeout(250);
   assert.equal(new URL(page.url()).pathname, "/login");
@@ -153,6 +157,7 @@ try {
   await worker.evaluate((value) => chrome.storage.local.set({ observationScope: value }), {
     ...scope, authorizedOrigin: baseUrl,
   });
+  await page.bringToFront();
   assert.equal((await observe()).code, "UNAUTHORIZED_ORIGIN");
   console.log("T03/T04/T06 safety Chrome smoke passed: LogiFlow actions, policy rejection and capture disarm on login origin.");
 } finally {

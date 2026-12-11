@@ -91,13 +91,18 @@ export function installCaptureLifecycle(): void {
       void stopCapture("Stopped by local operator").then(() => { sendResponse({ ok: true }); });
       return true;
     }
+    if (message.type === "metamate:capture-ended" && "target" in message && message.target === "background"
+      && sender.url === chrome.runtime.getURL("offscreen.html")) {
+      void stopCapture("Captured stream or room connection ended").then(() => { sendResponse({ ok: true }); });
+      return true;
+    }
     if (message.type !== "metamate:capture-configure" || !("configuration" in message)) return false;
     const parsed = captureConfigurationSchema.safeParse(message.configuration);
     if (!parsed.success) { sendResponse({ ok: false, code: "INVALID_CONFIGURATION" }); return false; }
-    void chrome.storage.session.set({
+    void stopCapture("Reconfigured by local operator").then(() => chrome.storage.session.set({
       captureConfiguration: parsed.data,
       captureState: { state: "armed", tabId: parsed.data.tabId },
-    }).then(() => { sendResponse({ ok: true }); });
+    })).then(() => { sendResponse({ ok: true }); });
     return true;
   });
   chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {

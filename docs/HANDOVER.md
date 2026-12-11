@@ -3,24 +3,24 @@
 Verified implementation checkpoint. Never store secret values. Each owner edits their own section; D2 reconciles integration.
 
 ## Integration snapshot (D2)
-- Last updated UTC: 2026-12-11T00:17:00Z
-- Branch / checkpoint commit: `main` / `e9dacaa` before the T07 working tree checkpoint
-- Current phase/gate: Phase 1 / T07 live meeting media verified; T06 operator-activated tab publication unverified, so G1 remains open. H02 remains implemented-unverified pending a human live run.
-- Remaining time to deadline: approximately 12 hours 13 minutes at checkpoint
-- Current startup/test status: pinned install and local CI pass; 35/35 tests pass. MV3 extension and LogiFlow action/safety checks passed. The web meeting connected three real LiveKit participants and rendered remote fake-device camera/audio plus a changing synthetic screen track. No actual MV3 tab capture, speech, authenticated API-to-extension command round trip or human handover was demonstrated. `start:demo` has not been accepted as a full journey.
+- Last updated UTC: 2026-12-11T00:34:00Z
+- Branch / checkpoint commit: `main` / `3e8c174` before the T06 live checkpoint
+- Current phase/gate: Phase 1 / T06 and T07 live media verified; G1 is now due and remains open pending an authenticated browser command round trip alongside the media. H02 remains implemented-unverified pending a human expert run.
+- Remaining time to deadline: approximately 12 hours 26 minutes at checkpoint
+- Current startup/test status: T06 operator-assisted Chrome capture published the actual LogiFlow tab to a real LiveKit room; a second browser rendered Shipments and then Reports after same-origin navigation. T07 remote camera/audio and synthetic screen test passed separately. Root CI passed lint, strict typecheck, 35/35 tests and build. No authenticated API-to-extension browser command round trip, speech, or human handover was demonstrated. `start:demo` has not been accepted as a full journey.
 - Shared contract changes / pending PRs: no C02 shared-contract changes; `origin` is configured but no authorized target branch or PR was identified. Do not push `main` by assumption.
-- Next integration gate: G1 after T03/T04/T06/T07.
-- Exact next action: provide a concrete T06 scoped token/configuration handoff and run operator-activated product-tab capture into the T07 viewer; then complete G1 command round trip. The user confirmed an expert device is available for a later H02 acceptance run.
+- Next integration gate: G1; all dependency tasks T02/T04/T05/T06/T07 are verified.
+- Exact next action: connect the extension to the authenticated worker gateway, correlate an API-issued browser command to a fresh verified LogiFlow result while the actual tab media remains in the same room, and record G1 evidence. The user confirmed an expert device is available for later H02 acceptance.
 
 ## D1 — Extension & AI
-- Branch / checkpoint: `main` / `c754f62` before current T06 working tree checkpoint
-- Current task ID / status: T06 / IMPLEMENTED_UNVERIFIED; extension capture code, build and local safety smoke passed. Live media acceptance still requires operator activation and a remote participant.
-- Completed verified IDs / evidence references: F04 / F04-20261211-01; T03 / T03-20261211-01; T04 / T04-20261211-01.
-- Changed files / pending changes: `apps/extension/{manifest.json,package.json,scripts/build.mjs,scripts/snapshot-smoke.mjs,src/background/{index.ts,capture.ts},src/offscreen/{index.ts,offscreen.html}}`, `pnpm-lock.yaml` and D1 evidence docs are in the T06 checkpoint.
-- Last actual test command / result: T06 Chrome safety smoke passed malformed setup rejection and disarm after navigating the selected tab to login on a different origin; root CI passed lint, strict typecheck, 35/35 tests and build. First safety smoke exposed an authenticated login redirect; harness was corrected to use a real origin change before the passing run.
-- Blockers / required approvals or env NAMES only: live capture requires user activation in visible Chrome, a scoped worker token, real LiveKit room and second-device viewer; none has yet produced observed remote pixels. `AI_API_KEY`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_AGENT_NAME` are needed at runtime. No credentials stored in Git.
-- Next eligible task / dependency / acceptance check: T06 live acceptance / F04 and T05 verified, T07 viewer now available / operator-activated designated tab stream visibly changes in remote LiveKit viewer across safe navigation.
-- Exact resume command or action: add operator capture setup/worker token handoff, then run T06 against LogiFlow and the T07 viewer. Keep T06 unchecked until actual tab pixels are seen.
+- Branch / checkpoint: `main` / `3e8c174` before T06 live changes are committed
+- Current task ID / status: T06 / VERIFIED (operator-assisted); next shared task G1 / IN_PROGRESS preflight, with all dependencies verified. Intended acceptance: real media and an authenticated API-to-extension browser command round trip on the integration machine.
+- Completed verified IDs / evidence references: F04 / F04-20261211-01; T03 / T03-20261211-01; T04 / T04-20261211-01; T06 / T06-20261211-live.
+- Changed files / pending changes: `apps/extension/{manifest.json,scripts/build.mjs,scripts/snapshot-smoke.mjs,src/setup,src/background/capture.ts,src/offscreen/index.ts}`, `apps/api/{package.json,tests/capture-live-operator.ts}` and D1/integration evidence docs await the T06 checkpoint commit.
+- Last actual test command / result: `pnpm --filter @metamate/api run capture:live-operator` passed after a real toolbar click. LiveKit server saw worker screen publication; remote viewer decoded actual Shipments and Reports pages. Both ignored screenshots were visually inspected. Extension safety smoke passed. Root CI passed lint, strict typecheck, 35/35 tests and build after final T06 additions.
+- Blockers / required approvals or env NAMES only: capture still requires local Chrome toolbar activation for each worker session. `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_AGENT_NAME` are needed at runtime. No credentials stored in Git.
+- Next eligible task / dependency / acceptance check: G1 / T02,T04,T05,T06,T07 verified / real LiveKit media remains visible during an authenticated, correlated browser command and fresh result.
+- Exact resume command or action: inspect `WorkerGateway` and extension action routing, add scoped Socket.IO worker transport, then run a live integrated command against the designated LogiFlow tab. Keep G1 unchecked until observed.
 
 ## D2 — Backend & Integration
 - Branch / checkpoint: `main` / `773bcc1` (H02 implementation committed; live acceptance pending)

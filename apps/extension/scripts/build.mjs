@@ -36,5 +36,16 @@ await build({
   sourcemap: false,
   minify: false,
 });
+await build({
+  entryPoints: [fileURLToPath(new URL("../src/setup/index.ts", import.meta.url))],
+  outfile: fileURLToPath(new URL("../dist/setup.js", import.meta.url)),
+  bundle: true,
+  format: "iife",
+  platform: "browser",
+  target: "chrome120",
+  sourcemap: false,
+  minify: false,
+});
 await copyFile(new URL("manifest.json", extensionRoot), new URL("dist/manifest.json", extensionRoot));
 await copyFile(new URL("../src/offscreen/offscreen.html", import.meta.url), new URL("dist/offscreen.html", extensionRoot));
+await copyFile(new URL("../src/setup/setup.html", import.meta.url), new URL("dist/setup.html", extensionRoot));

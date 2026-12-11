@@ -19,6 +19,12 @@ function stop(): void {
   stream = undefined;
 }
 
+function unexpectedStop(): void {
+  if (!room) return;
+  stop();
+  void chrome.runtime.sendMessage({ target: "background", type: "metamate:capture-ended" }).catch(() => undefined);
+}
+
 async function start(input: CaptureStart): Promise<void> {
   stop();
   const constraints = {
@@ -27,9 +33,9 @@ async function start(input: CaptureStart): Promise<void> {
   stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: constraints });
   const [track] = stream.getVideoTracks();
   if (!track) throw new Error("No captured video track was available");
-  track.addEventListener("ended", () => { stop(); });
+  track.addEventListener("ended", unexpectedStop);
   room = new Room({ adaptiveStream: true, dynacast: true });
-  room.on(RoomEvent.Disconnected, () => { stop(); });
+  room.on(RoomEvent.Disconnected, unexpectedStop);
   await room.connect(input.livekitUrl, input.workerToken);
   await room.localParticipant.publishTrack(track, {
     name: "metamate-product-tab", source: Track.Source.ScreenShare,

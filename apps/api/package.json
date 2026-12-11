@@ -9,6 +9,7 @@
     "dev": "tsx watch src/server.ts",
     "lint": "eslint src tests drizzle.config.ts --max-warnings 0",
     "livekit:smoke": "node --env-file=../../.env --import tsx tests/livekit-live-smoke.ts",
+    "meeting:live-smoke": "node --env-file=../../.env --import tsx tests/meeting-live-smoke.ts",
     "start": "node dist/server.js",
     "test": "vitest run",
     "typecheck": "tsc --noEmit --project tsconfig.json"

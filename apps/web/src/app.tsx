@@ -1,6 +1,8 @@
 import { ArrowRight, Compass, MonitorPlay, ShieldCheck, UsersRound } from "lucide-react";
 import { Card } from "@metamate/ui";
-import { Link, NavLink, Route, Routes } from "react-router";
+import { Link, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
+
+import { LiveMeeting, type MeetingConnection } from "./meeting.js";
 
 function Brand() {
   return <Link className="brand" to="/" aria-label="MetaMate home"><span className="brand-mark" aria-hidden="true"><span /></span><span>MetaMate</span></Link>;
@@ -30,6 +32,19 @@ function NotFound() {
   return <section className="placeholder"><h1>Page not found.</h1><Link className="text-link" to="/">Return to overview <ArrowRight size={17} /></Link></section>;
 }
 
+function MeetingRoute() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const state: unknown = location.state;
+  const connection = state && typeof state === "object" && "url" in state && "token" in state && "sessionId" in state
+    && typeof state.url === "string" && state.url.startsWith("wss://")
+    && typeof state.token === "string" && state.token.length > 20
+    && typeof state.sessionId === "string"
+    ? state as MeetingConnection : undefined;
+  if (!connection) return <section className="placeholder"><h1>No active call.</h1><p>Start an authorized demo session before joining the meeting.</p><Link className="text-link" to="/">Return to overview <ArrowRight size={17} /></Link></section>;
+  return <LiveMeeting connection={connection} onLeave={() => { void navigate("/", { replace: true }); }} />;
+}
+
 export function App() {
-  return <Layout><Routes><Route path="/" element={<Overview />} /><Route path="/studio" element={<StudioPlaceholder />} /><Route path="*" element={<NotFound />} /></Routes></Layout>;
+  return <Layout><Routes><Route path="/" element={<Overview />} /><Route path="/studio" element={<StudioPlaceholder />} /><Route path="/meeting" element={<MeetingRoute />} /><Route path="*" element={<NotFound />} /></Routes></Layout>;
 }

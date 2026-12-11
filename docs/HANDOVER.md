@@ -3,14 +3,14 @@
 Verified implementation checkpoint. Never store secret values. Each owner edits their own section; D2 reconciles integration.
 
 ## Integration snapshot (D2)
-- Last updated UTC: 2026-12-10T23:55:00Z
-- Branch / checkpoint commit: `main` / `c754f62` before the T06 working tree checkpoint
-- Current phase/gate: Phase 1 / T06 capture code and safety checks complete; T06 live publication unverified. T07 meeting media is next for G1. H02 remains implemented-unverified pending a human live run.
-- Remaining time to deadline: approximately 12 hours 35 minutes at checkpoint
-- Current startup/test status: pinned install and local CI pass; 35/35 tests pass. MV3 extension loaded, named agent worker registered with LiveKit Cloud, web overview rendered, and real LogiFlow inspection/filter/navigation plus T06 capture disarm safety passed local Chrome. No speech, screen publication, authenticated API-to-extension command round trip or human handover was demonstrated. `start:demo` has not been accepted as a full journey.
+- Last updated UTC: 2026-12-11T00:17:00Z
+- Branch / checkpoint commit: `main` / `e9dacaa` before the T07 working tree checkpoint
+- Current phase/gate: Phase 1 / T07 live meeting media verified; T06 operator-activated tab publication unverified, so G1 remains open. H02 remains implemented-unverified pending a human live run.
+- Remaining time to deadline: approximately 12 hours 13 minutes at checkpoint
+- Current startup/test status: pinned install and local CI pass; 35/35 tests pass. MV3 extension and LogiFlow action/safety checks passed. The web meeting connected three real LiveKit participants and rendered remote fake-device camera/audio plus a changing synthetic screen track. No actual MV3 tab capture, speech, authenticated API-to-extension command round trip or human handover was demonstrated. `start:demo` has not been accepted as a full journey.
 - Shared contract changes / pending PRs: no C02 shared-contract changes; `origin` is configured but no authorized target branch or PR was identified. Do not push `main` by assumption.
 - Next integration gate: G1 after T03/T04/T06/T07.
-- Exact next action: implement T07 LiveKit meeting viewer and controls, then provide a concrete T06 token/configuration handoff and run operator-activated capture into a real room. The user confirmed an expert device is available for a later H02 acceptance run once the meeting flow exists.
+- Exact next action: provide a concrete T06 scoped token/configuration handoff and run operator-activated product-tab capture into the T07 viewer; then complete G1 command round trip. The user confirmed an expert device is available for a later H02 acceptance run.
 
 ## D1 — Extension & AI
 - Branch / checkpoint: `main` / `c754f62` before current T06 working tree checkpoint
@@ -19,8 +19,8 @@ Verified implementation checkpoint. Never store secret values. Each owner edits 
 - Changed files / pending changes: `apps/extension/{manifest.json,package.json,scripts/build.mjs,scripts/snapshot-smoke.mjs,src/background/{index.ts,capture.ts},src/offscreen/{index.ts,offscreen.html}}`, `pnpm-lock.yaml` and D1 evidence docs are in the T06 checkpoint.
 - Last actual test command / result: T06 Chrome safety smoke passed malformed setup rejection and disarm after navigating the selected tab to login on a different origin; root CI passed lint, strict typecheck, 35/35 tests and build. First safety smoke exposed an authenticated login redirect; harness was corrected to use a real origin change before the passing run.
 - Blockers / required approvals or env NAMES only: live capture requires user activation in visible Chrome, a scoped worker token, real LiveKit room and second-device viewer; none has yet produced observed remote pixels. `AI_API_KEY`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_AGENT_NAME` are needed at runtime. No credentials stored in Git.
-- Next eligible task / dependency / acceptance check: T07 / F05 and T05 verified / actual remote audio/video and screen render in a real LiveKit meeting UI. T06 live acceptance remains pending this viewer and token handoff.
-- Exact resume command or action: implement T07 meeting UI, then run T06 operator-assisted capture against LogiFlow and a remote LiveKit viewer; keep T06 unchecked until changing pixels are observed across navigation.
+- Next eligible task / dependency / acceptance check: T06 live acceptance / F04 and T05 verified, T07 viewer now available / operator-activated designated tab stream visibly changes in remote LiveKit viewer across safe navigation.
+- Exact resume command or action: add operator capture setup/worker token handoff, then run T06 against LogiFlow and the T07 viewer. Keep T06 unchecked until actual tab pixels are seen.
 
 ## D2 — Backend & Integration
 - Branch / checkpoint: `main` / `773bcc1` (H02 implementation committed; live acceptance pending)
@@ -51,14 +51,14 @@ Verified implementation checkpoint. Never store secret values. Each owner edits 
 - H02 / D2 / IMPLEMENTED_UNVERIFIED. Implemented in `773bcc1`. CI passed 35/35 and automated Chrome connected prospect and expert-role participants to a real provider room. API invitation tests use provider stand-in; no human employee accepted/joined. Evidence: H02-20261211-code and H02-20261211-live. Keep unchecked. H05 remains dependency-blocked; no unrelated P0 D2 task is eligible until external/other-track state changes.
 
 ## FE — Designer / Frontend
-- Branch / checkpoint: `main` / `c34f5a7` (F05 implementation committed; evidence checkpoint follows)
-- Current task ID / status: T07 / IN_PROGRESS preflight; F05 and T05 verified. Intended acceptance is actual remote audio/video and screen render with real LiveKit participants.
-- Completed verified IDs / evidence references: F05 / F05-20261211-01.
-- Changed files / pending changes: no FE code changes yet for T07; prior F05 files committed.
-- Last actual test command / result: root CI passed lint, typecheck, 35/35 tests and build; headless Chrome overview render and Studio navigation passed; screenshot inspected.
-- Blockers / required approvals or env NAMES only: none for F05. Meeting media awaits T07 and real participant testing.
-- Next eligible task / dependency / acceptance check: T07 / F05 and T05 verified / remote audio/video and screen track render with real LiveKit meeting UI.
-- Exact resume command or action: implement T07 in `apps/web` and test two real LiveKit participants with screen publication; record actual media evidence.
+- Branch / checkpoint: `main` / `e9dacaa` before T07 working tree checkpoint
+- Current task ID / status: T07 / VERIFIED; next FE task is C07, dependent on C01/C04/T07, with a prospect starting a real session through a guest link.
+- Completed verified IDs / evidence references: F05 / F05-20261211-01; T07 / T07-20261211-01.
+- Changed files / pending changes: `apps/web/{package.json,src/{app.tsx,meeting.tsx,styles.css}}`, `apps/api/{package.json,tests/meeting-live-smoke.ts}`, `pnpm-lock.yaml` and FE evidence docs are in the T07 checkpoint.
+- Last actual test command / result: real LiveKit meeting smoke passed with three Chrome participants, remote fake-device camera/audio, changing synthetic screen pixels, local controls and leave; browser overview smoke and root CI passed lint, strict typecheck, 35/35 tests and build. Visual screenshot inspected at ignored `apps/web/test-results/meeting.png`.
+- Blockers / required approvals or env NAMES only: no T07 blocker. T06 still needs operator-activated real product tab capture. Live smoke requires configured LiveKit env names in ignored `.env`; no values stored in Git.
+- Next eligible task / dependency / acceptance check: C07 / C01,C04,T07 verified / prospect on second browser starts a real authorized session without extension. Integration priority T06/G1 precedes it.
+- Exact resume command or action: after T06/G1 attempt, implement C07 Product Studio and guest entry with consent, call session API, navigate to `/meeting` with short-lived token in router state, and verify second-device entry.
 
 ## Decisions / limitations log
 | Date | Owner | Decision or limitation | Impact / next action |

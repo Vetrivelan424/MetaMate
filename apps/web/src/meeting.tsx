@@ -2,11 +2,14 @@ import { Camera, CameraOff, Mic, MicOff, PhoneOff, Volume2 } from "lucide-react"
 import { Room, RoomEvent, Track, type RemoteTrack } from "livekit-client";
 import { useEffect, useRef, useState } from "react";
 
+import { GuestHandover } from "./guest-handover.js";
+
 export interface MeetingConnection {
   url: string;
   token: string;
   sessionId: string;
   sessionState?: "preparing" | "live";
+  guestSlug?: string;
 }
 
 interface VisibleTrack {
@@ -52,7 +55,9 @@ function MediaElement({ track, label }: { track: RemoteTrack; label: string }) {
   return <div className="meeting-media" ref={host} />;
 }
 
-export function LiveMeeting({ connection, onLeave }: { connection: MeetingConnection; onLeave: () => void }) {
+export function LiveMeeting({ connection, onLeave }: {
+  connection: MeetingConnection; onLeave: () => void;
+}) {
   const [room, setRoom] = useState<Room>();
   const [status, setStatus] = useState("Connecting to the live room…");
   const [tracks, setTracks] = useState<VisibleTrack[]>([]);
@@ -129,6 +134,7 @@ export function LiveMeeting({ connection, onLeave }: { connection: MeetingConnec
     <div className="meeting-audio" aria-label="Remote audio tracks">{audioTracks.map((item) => <MediaElement key={item.key} track={item.track} label={`${participantLabel(item.identity)} audio`} />)}</div>
     {audioBlocked && <button className="meeting-audio-prompt" type="button" onClick={() => { void enableAudio(); }}><Volume2 size={18} /> Enable call audio</button>}
     {controlError && <p className="meeting-error" role="alert">{controlError}</p>}
+    {connection.guestSlug && <GuestHandover sessionId={connection.sessionId} slug={connection.guestSlug} />}
     <div className="meeting-controls"><button type="button" disabled={!room} aria-pressed={micEnabled} onClick={() => { void toggleMic(); }}>{micEnabled ? <Mic size={20} /> : <MicOff size={20} />}{micEnabled ? "Mute mic" : "Turn on mic"}</button><button type="button" disabled={!room} aria-pressed={cameraEnabled} onClick={() => { void toggleCamera(); }}>{cameraEnabled ? <Camera size={20} /> : <CameraOff size={20} />}{cameraEnabled ? "Turn off camera" : "Turn on camera"}</button><button type="button" className="meeting-leave" onClick={() => { void room?.disconnect(); onLeave(); }}><PhoneOff size={20} /> Leave call</button></div>
   </section>;
 }

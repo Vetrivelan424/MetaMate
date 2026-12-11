@@ -14,7 +14,9 @@
     "gate:g1-live": "node --env-file=../../.env --import tsx tests/g1-live-operator.ts",
     "gate:g1-transport": "node --env-file=../../.env --import tsx tests/g1-live-operator.ts --transport-only",
     "guest:live-smoke": "node --env-file=../../.env --import tsx tests/g1-live-operator.ts --guest-only",
+    "expert:live-smoke": "node --env-file=../../.env --import tsx tests/g1-live-operator.ts --guest-only --expert-flow",
     "provision:demo-admin": "node --env-file=../../.env --import tsx scripts/provision-demo-admin.ts",
+    "provision:demo-expert": "node --env-file=../../.env --import tsx scripts/provision-demo-expert.ts",
     "start": "node dist/server.js",
     "test": "vitest run",
     "typecheck": "tsc --noEmit --project tsconfig.json"

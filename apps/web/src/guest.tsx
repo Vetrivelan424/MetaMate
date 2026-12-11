@@ -40,7 +40,7 @@ export function GuestEntry() {
     }).then((session) => {
       void navigate("/meeting", { state: {
         url: livekitUrl, token: session.token, sessionId: session.sessionId,
-        sessionState: session.state,
+        sessionState: session.state, guestSlug: slug,
       } });
     }).catch((cause: unknown) => {
       setError(cause instanceof Error ? cause.message : "Unable to start this demo.");

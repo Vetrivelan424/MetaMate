@@ -4,6 +4,7 @@ import { Link, NavLink, Route, Routes, useLocation, useNavigate } from "react-ro
 
 import { LiveMeeting, type MeetingConnection } from "./meeting.js";
 import { GuestEntry } from "./guest.js";
+import { ExpertWorkspace } from "./expert.js";
 import { ProductStudio } from "./studio.js";
 
 function Brand() {
@@ -12,7 +13,7 @@ function Brand() {
 
 function Layout({ children }: { children: React.ReactNode }) {
   return <div className="app-shell">
-    <header className="topbar"><div className="topbar-inner"><Brand /><nav aria-label="Main navigation"><NavLink to="/" end>Overview</NavLink><NavLink to="/studio">Product Studio</NavLink></nav><span className="preview-tag">Developer preview</span></div></header>
+    <header className="topbar"><div className="topbar-inner"><Brand /><nav aria-label="Main navigation"><NavLink to="/" end>Overview</NavLink><NavLink to="/studio">Product Studio</NavLink><NavLink to="/expert">Expert workspace</NavLink></nav><span className="preview-tag">Developer preview</span></div></header>
     <main>{children}</main>
     <footer className="footer"><span>MetaMate</span><span>Live software. Real people. Verified outcomes.</span></footer>
   </div>;
@@ -44,5 +45,5 @@ function MeetingRoute() {
 }
 
 export function App() {
-  return <Layout><Routes><Route path="/" element={<Overview />} /><Route path="/studio" element={<ProductStudio />} /><Route path="/demo/:slug" element={<GuestEntry />} /><Route path="/meeting" element={<MeetingRoute />} /><Route path="*" element={<NotFound />} /></Routes></Layout>;
+  return <Layout><Routes><Route path="/" element={<Overview />} /><Route path="/studio" element={<ProductStudio />} /><Route path="/expert" element={<ExpertWorkspace />} /><Route path="/demo/:slug" element={<GuestEntry />} /><Route path="/meeting" element={<MeetingRoute />} /><Route path="*" element={<NotFound />} /></Routes></Layout>;
 }

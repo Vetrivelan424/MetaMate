@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { TrackSource } from "@livekit/protocol";
+import { eq } from "drizzle-orm";
 import { LiveKitAPI } from "livekit-server-sdk";
 import { chromium } from "playwright-core";
 import { pageSnapshotSchema, registeredProductSchema, workerPairingResponseSchema } from "@metamate/shared";
@@ -16,7 +17,10 @@ import { pageSnapshotSchema, registeredProductSchema, workerPairingResponseSchem
 import { createApp } from "../src/app.js";
 import { createDatabase } from "../src/database/client.js";
 import { runMigrations } from "../src/database/migrate.js";
-import { FICTIONAL_WORKSPACE_ID, seedFictionalWorkspace } from "../src/database/seed.js";
+import { FICTIONAL_EMPLOYEE_ID, FICTIONAL_WORKSPACE_ID, seedFictionalWorkspace } from "../src/database/seed.js";
+import { employees } from "../src/database/schema.js";
+import { ExpertService } from "../src/modules/calendar/expert-service.js";
+import { InvitationService } from "../src/modules/handover/invitation-service.js";
 import { LiveKitRoomService, loadLiveKitConfig } from "../src/modules/livekit/room-service.js";
 import { ProductService } from "../src/modules/products/product-service.js";
 import { SessionService } from "../src/modules/sessions/session-service.js";
@@ -80,6 +84,7 @@ let gateway: WorkerGateway | undefined;
 let httpServer: ReturnType<typeof createServer> | undefined;
 let workerBrowser: Awaited<ReturnType<typeof chromium.launchPersistentContext>> | undefined;
 let viewerBrowser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
+let expertBrowser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
 let roomName: string | undefined;
 let agentProcess: ReturnType<typeof spawn> | undefined;
 let agentLog = "";
@@ -110,7 +115,8 @@ try {
       gatewayRef.current.assignSession(workspaceId, workerId, sessionId, productId, assignedRoom);
     },
   });
-  const api = createApp(database.db, sessions, undefined, [webOrigin], {
+  const invitations = new InvitationService(database.db, products, new ExpertService(database.db), rooms);
+  const api = createApp(database.db, sessions, invitations, [webOrigin], {
     execute: (workspaceId, command) => {
       if (!gatewayRef.current) return Promise.reject(new Error("Worker gateway not ready"));
       return gatewayRef.current.execute(workspaceId, command);
@@ -127,6 +133,22 @@ try {
     workspaceId: FICTIONAL_WORKSPACE_ID, email: "studio-admin@example.test",
     password: studioPassword, displayName: "Studio Admin", role: "admin",
   });
+  let expertUserId: string | undefined;
+  let expertPassword: string | undefined;
+  if (process.argv.includes("--expert-flow")) {
+    expertPassword = randomBytes(24).toString("hex");
+    expertUserId = await api.auth.provisionWorkspaceUser({
+      workspaceId: FICTIONAL_WORKSPACE_ID, email: "ava.patel@example.test",
+      password: expertPassword, displayName: "Ava Patel", role: "employee",
+    });
+    await database.db.update(employees).set({ userId: expertUserId })
+      .where(eq(employees.id, FICTIONAL_EMPLOYEE_ID)).run();
+    await api.experts.setPresence(FICTIONAL_WORKSPACE_ID, FICTIONAL_EMPLOYEE_ID, "available");
+    await api.experts.setAvailability(FICTIONAL_WORKSPACE_ID, FICTIONAL_EMPLOYEE_ID, [{
+      startUtc: new Date(Date.now() - 5 * 60_000).toISOString(),
+      endUtc: new Date(Date.now() + 60 * 60_000).toISOString(),
+    }]);
+  }
   httpServer = createServer(api.app);
   gateway = new WorkerGateway(httpServer, api.workers, [webOrigin]);
   gatewayRef.current = gateway;
@@ -268,7 +290,37 @@ try {
     const participants = await livekit.room.listParticipants(roomName);
     assert.ok(participants.some((participant) => participant.identity.startsWith("prospect:")),
       "LiveKit did not report the extensionless guest participant");
-    console.log("C07 live guest passed: Product Studio signed in, registered, paired and published real API resources; an extensionless browser opened a scoped link, consented, started an API session and joined the real LiveKit room in preparing state.");
+    if (process.argv.includes("--expert-flow")) {
+      assert.ok(expertUserId && expertPassword);
+      await guest.getByLabel("Expertise").selectOption("product");
+      await guest.getByLabel("Your question").fill("How does the shipment status report help operations?");
+      await guest.getByLabel("I consent to share this question", { exact: false }).check();
+      await guest.getByRole("button", { name: "Invite expert" }).click();
+      await guest.getByText("Ava Patel", { exact: false }).waitFor();
+      expertBrowser = await chromium.launch({ channel: "chrome", headless: true });
+      const expert = await expertBrowser.newPage();
+      await expert.goto(`${webOrigin}/expert`);
+      await expert.getByLabel("Workspace ID").fill(FICTIONAL_WORKSPACE_ID);
+      await expert.getByLabel("Email").fill("ava.patel@example.test");
+      await expert.getByLabel("Password").fill(expertPassword);
+      await expert.getByRole("button", { name: "Sign in" }).click();
+      await expert.getByText("How does the shipment status report help operations?").waitFor();
+      await expert.screenshot({ path: fileURLToPath(new URL("../../web/test-results/expert-inbox.png", import.meta.url)), fullPage: true });
+      const assigned = await invitations.listForEmployee(FICTIONAL_WORKSPACE_ID, expertUserId);
+      const invitation = assigned.find((item) => item.sessionId === guestSessionId);
+      assert.ok(invitation, "Invitation was not assigned to the authenticated employee");
+      await expert.getByRole("button", { name: "Accept and join" }).click();
+      await expert.locator(".meeting-status").filter({ hasText: "Connected" }).waitFor();
+      await expert.getByText("Your presence is verified in the original room.").waitFor();
+      assert.ok((await livekit.room.listParticipants(roomName)).some((item) =>
+        item.identity === `expert:${invitation.id}`), "Expert identity missing from original provider room");
+      await guest.getByText("Joined this call", { exact: false }).waitFor();
+      await expert.screenshot({ path: fileURLToPath(new URL("../../web/test-results/expert-meeting.png", import.meta.url)), fullPage: true });
+      await guest.screenshot({ path: fileURLToPath(new URL("../../web/test-results/guest-handover.png", import.meta.url)), fullPage: true });
+      console.log("H02/H04 code subset passed: authenticated employee accepted an assigned guest invitation in a separate Chrome process, joined the original LiveKit room, and guest status reflected server-confirmed expert presence. This was automated, not a human handover.");
+    } else {
+      console.log("C07 live guest passed: Product Studio signed in, registered, paired and published real API resources; an extensionless browser opened a scoped link, consented, started an API session and joined the real LiveKit room in preparing state.");
+    }
   } else {
   const started = await sessions.start(link.slug, randomUUID());
   roomName = started.roomName;
@@ -395,6 +447,7 @@ try {
 } finally {
   agentProcess?.kill();
   await viewerBrowser?.close();
+  await expertBrowser?.close();
   await workerBrowser?.close();
   await gateway?.close();
   if (httpServer) await new Promise<void>((resolve) => { httpServer?.close(() => { resolve(); }); });

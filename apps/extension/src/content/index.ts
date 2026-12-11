@@ -1,11 +1,17 @@
 import { browserCommandSchema, type PageSnapshot } from "@metamate/shared";
 
 import { BrowserPolicyError, resolveAction } from "./policy.js";
+import { verifiedLogiFlowPage } from "./login.js";
 import { observePage, type ObservationScope } from "./snapshot.js";
 
 let currentSnapshot: PageSnapshot | undefined;
 
 chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
+  if (sender.id === chrome.runtime.id && typeof message === "object" && message !== null && "type" in message
+    && message.type === "metamate:verify-login") {
+    sendResponse({ ok: true, authenticated: verifiedLogiFlowPage() });
+    return false;
+  }
   if (sender.id !== chrome.runtime.id || typeof message !== "object" || message === null || !("type" in message)
     || (message.type !== "metamate:observe" && message.type !== "metamate:resolve-command")) {
     return false;

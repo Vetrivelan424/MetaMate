@@ -9,6 +9,7 @@ import {
 
 import { installCaptureLifecycle } from "./capture.js";
 import { installWorkerGateway } from "./gateway.js";
+import { installLoginVerification } from "./login.js";
 
 interface ObservationScope {
   tabId: number;
@@ -131,6 +132,7 @@ chrome.runtime.onInstalled.addListener(() => {
 
 installCaptureLifecycle();
 installWorkerGateway(executeBrowserCommand);
+installLoginVerification();
 
 chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id || typeof message !== "object" || message === null || !("type" in message)

@@ -1,6 +1,8 @@
 import { authorizedOriginSchema, identifierSchema } from "@metamate/shared";
 import { z } from "zod";
 
+import { verifiedLogiFlowLogin } from "./login.js";
+
 const captureConfigurationSchema = z.strictObject({
   tabId: z.number().int().positive(),
   authorizedOrigin: authorizedOriginSchema,
@@ -64,6 +66,10 @@ async function startCapture(tab: chrome.tabs.Tab): Promise<void> {
   if (!safeProductTab(tab, config) || scope?.authorizedOrigin !== config.authorizedOrigin
     || scope.sessionId !== config.sessionId || scope.workerId !== config.workerId) {
     await stopCapture("Authorized product tab or worker scope changed");
+    return;
+  }
+  if (!await verifiedLogiFlowLogin(config.tabId, config.authorizedOrigin)) {
+    await stopCapture("Product login is not verified");
     return;
   }
   await offscreenReady();

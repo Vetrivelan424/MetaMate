@@ -73,8 +73,12 @@ try {
   }, baseUrl);
   assert.ok(tabId);
   await worker.evaluate((value) => chrome.storage.local.set({ observationScope: value }), { ...scope, tabId });
+  const verifyLogin = async () => worker.evaluate(async (selectedTabId) => {
+    return chrome.tabs.sendMessage(selectedTabId, { type: "metamate:verify-login" });
+  }, tabId);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
+  assert.equal((await verifyLogin()).authenticated, false);
   const observe = async () => worker.evaluate(async () => {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (!tab?.id) throw new Error("Active sandbox tab not found");
@@ -89,6 +93,7 @@ try {
   assert.ok(!loginSnapshot.discoveredElements.some((element) => element.type === "password"));
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL("**/shipments");
+  assert.equal((await verifyLogin()).authenticated, true);
   const first = pageSnapshotSchema.parse((await observe()).snapshot);
   const second = pageSnapshotSchema.parse((await observe()).snapshot);
   assert.ok(first.discoveredElements.some((element) => element.label === "Reports"));
@@ -145,10 +150,19 @@ try {
   await setupPage.getByLabel("Worker ID").fill(scope.workerId);
   await setupPage.getByLabel("LiveKit URL").fill("wss://capture-smoke.invalid");
   await setupPage.getByLabel("Scoped worker meeting token").fill("capture-smoke-token-placeholder");
+  await setupPage.getByRole("button", { name: "Verify signed-in tab" }).click();
+  await setupPage.locator("#login-status").filter({ hasText: "verified" }).waitFor();
   await setupPage.getByRole("button", { name: "Arm selected tab" }).click();
   await setupPage.locator("#status").filter({ hasText: "Armed" }).waitFor();
   assert.equal((await worker.evaluate(() => chrome.storage.session.get("captureState"))).captureState.state, "armed");
   assert.equal(await setupPage.getByLabel("Scoped worker meeting token").inputValue(), "");
+  await context.clearCookies();
+  await page.goto(`${baseUrl}/login`);
+  await page.waitForTimeout(250);
+  assert.equal(new URL(page.url()).pathname, "/login");
+  assert.equal((await verifyLogin()).authenticated, false);
+  assert.equal((await worker.evaluate(() => chrome.storage.session.get("captureState"))).captureState.state, "disconnected");
+  assert.equal((await worker.evaluate(() => chrome.storage.session.get("captureConfiguration"))).captureConfiguration, undefined);
   await page.goto(`http://localhost:${port}/login`);
   await page.waitForTimeout(250);
   assert.equal(new URL(page.url()).pathname, "/login");
@@ -159,7 +173,7 @@ try {
   });
   await page.bringToFront();
   assert.equal((await observe()).code, "UNAUTHORIZED_ORIGIN");
-  console.log("T03/T04/T06 safety Chrome smoke passed: LogiFlow actions, policy rejection and capture disarm on login origin.");
+  console.log("T03/T04/T06/C03 safety Chrome smoke passed: LogiFlow actions, login verification, secret exclusion and capture disarm on sensitive login path.");
 } finally {
   await context?.close();
   product.kill();

@@ -10,6 +10,7 @@ import { io, type Socket } from "socket.io-client";
 import { z } from "zod";
 
 import { armCapture, stopCapture } from "./capture.js";
+import { verifiedLogiFlowLogin } from "./login.js";
 
 const gatewayConfigSchema = z.strictObject({
   apiUrl: z.url().refine((value) => {
@@ -54,12 +55,7 @@ function disconnect(): void {
 }
 
 async function authorizedTab(config: GatewayConfig): Promise<boolean> {
-  const tab = await chrome.tabs.get(config.tabId).catch(() => undefined);
-  if (!tab?.url) return false;
-  try {
-    const url = new URL(tab.url);
-    return url.origin === config.authorizedOrigin && !/(?:^|\/)(?:login|signin|auth|checkout|payment|billing)(?:\/|$)/i.test(url.pathname);
-  } catch { return false; }
+  return verifiedLogiFlowLogin(config.tabId, config.authorizedOrigin);
 }
 
 async function register(config: GatewayConfig, connected: Socket): Promise<void> {

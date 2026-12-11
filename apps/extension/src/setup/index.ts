@@ -11,6 +11,8 @@ const status = requiredElement("#status") as HTMLDivElement;
 const gatewayStatus = requiredElement("#gateway-status") as HTMLDivElement;
 const stopButton = requiredElement("#stop") as HTMLButtonElement;
 const disconnectButton = requiredElement("#disconnect") as HTMLButtonElement;
+const verifyButton = requiredElement("#verify-login") as HTMLButtonElement;
+const loginStatus = requiredElement("#login-status") as HTMLDivElement;
 
 function input(id: string): string {
   const element = document.querySelector<HTMLInputElement>(`#${id}`);
@@ -45,9 +47,30 @@ async function loadTabs(): Promise<void> {
   await showState();
 }
 
+async function verifyLogin(): Promise<boolean> {
+  const tabId = Number(tabInput.value);
+  if (!Number.isSafeInteger(tabId) || tabId <= 0) throw new Error("Choose a product tab first.");
+  const tab = await chrome.tabs.get(tabId);
+  if (!tab.url) throw new Error("Selected product tab is unavailable.");
+  const response: { ok: boolean; authenticated: boolean } = await chrome.runtime.sendMessage({
+    type: "metamate:login-verify", tabId, authorizedOrigin: new URL(tab.url).origin,
+  });
+  loginStatus.textContent = response.ok && response.authenticated
+    ? "Signed-in LogiFlow page verified. Product credentials were not read."
+    : "Login not verified. Sign in directly on the selected LogiFlow tab, then retry.";
+  return response.ok && response.authenticated;
+}
+
+verifyButton.addEventListener("click", () => {
+  void verifyLogin().catch((error: unknown) => {
+    loginStatus.textContent = error instanceof Error ? error.message : "Unable to verify product login.";
+  });
+});
+
 form.addEventListener("submit", (event) => {
   event.preventDefault();
   void (async () => {
+    if (!await verifyLogin()) throw new Error("Product login must be verified before capture.");
     const tabId = Number(tabInput.value);
     const tab = await chrome.tabs.get(tabId);
     if (!tab.url) throw new Error("Selected product tab is unavailable");
@@ -72,6 +95,7 @@ form.addEventListener("submit", (event) => {
 gatewayForm.addEventListener("submit", (event) => {
   event.preventDefault();
   void (async () => {
+    if (!await verifyLogin()) throw new Error("Product login must be verified before connecting.");
     const tabId = Number(tabInput.value);
     const tab = await chrome.tabs.get(tabId);
     if (!tab.url) throw new Error("Selected product tab is unavailable");

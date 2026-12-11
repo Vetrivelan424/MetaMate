@@ -4,23 +4,26 @@
 <style>
   :root{font:14px system-ui,sans-serif;color:#17243a;background:#f5f7fb}*{box-sizing:border-box}body{margin:0;padding:28px}main{max-width:680px;margin:auto;background:white;border:1px solid #dfe5ee;border-radius:16px;padding:28px;box-shadow:0 16px 45px #16223a0a}h1{font-size:24px;margin:0 0 8px}p{line-height:1.5;color:#56657c}form{display:grid;gap:14px;margin-top:22px}label{display:grid;gap:6px;font-weight:650}input,select{width:100%;padding:10px;border:1px solid #cbd4e2;border-radius:8px;font:inherit;background:white}button{border:0;border-radius:9px;padding:11px 16px;font:inherit;font-weight:700;cursor:pointer;background:#4569ed;color:white}button.secondary{background:#e8edf8;color:#23365f}button:disabled{opacity:.5;cursor:not-allowed}.actions{display:flex;gap:9px;flex-wrap:wrap}#status{margin-top:18px;padding:11px 13px;background:#f0f4fa;border-radius:8px;color:#354767}small{color:#66758b}
 </style></head>
-<body><main><h1>Worker screen setup</h1><p>Arm only the authorized LogiFlow tab for this demo. The meeting token stays in extension session storage until capture stops. After arming, switch to the selected product tab and click the MetaMate toolbar icon to start sharing.</p>
+<body><main><h1>Worker screen setup</h1><p>Sign in directly on the approved LogiFlow sandbox tab using the operator account. MetaMate never asks for the product password. Verify that tab before pairing or sharing.</p>
+<section><h2>Verify product login</h2>
+<label>Product tab<select id="tab" required><option value="">Choose an open local product tab</option></select></label>
+<div class="actions" style="margin-top:12px"><button class="secondary" id="verify-login" type="button">Verify signed-in tab</button></div>
+<div id="login-status" role="status">Choose the signed-in LogiFlow tab.</div></section>
 <form id="gateway-form" autocomplete="off">
 <h2>Connect paired worker</h2>
 <p>Enter the one-hour worker pairing details from the MetaMate API. An assigned session will arm the selected tab automatically; a local toolbar click starts screen sharing.</p>
 <label>MetaMate API URL<input id="api-url" inputmode="url" placeholder="http://127.0.0.1:3001"></label>
 <label>Workspace ID<input id="workspace" placeholder="Workspace UUID"></label>
+<label>Product ID<input id="product" required placeholder="Registered product UUID"></label>
+<label>Worker ID<input id="worker" required placeholder="Paired worker UUID"></label>
+<label>LiveKit URL<input id="livekit" required placeholder="wss://…" inputmode="url"></label>
 <label>Pairing token<input id="pair-token" type="password" placeholder="One-hour worker token"></label>
 <div class="actions"><button type="submit">Connect worker</button><button class="secondary" id="disconnect" type="button">Disconnect worker</button></div>
 <div id="gateway-status" role="status">Worker disconnected.</div>
 </form>
 <form id="setup-form" autocomplete="off">
 <h2>Manual capture setup</h2>
-<label>Product tab<select id="tab" required><option value="">Choose an open local product tab</option></select></label>
 <label>Session ID<input id="session" required placeholder="Session UUID"></label>
-<label>Product ID<input id="product" required placeholder="Registered product UUID"></label>
-<label>Worker ID<input id="worker" required placeholder="Paired worker UUID"></label>
-<label>LiveKit URL<input id="livekit" required placeholder="wss://…" inputmode="url"></label>
 <label>Scoped worker meeting token<input id="token" required type="password" placeholder="Short-lived worker token"></label>
 <small>Use only an approved sandbox session and the worker token issued for that session. Never enter a product password here.</small>
 <div class="actions"><button type="submit">Arm selected tab</button><button class="secondary" id="stop" type="button">Stop capture</button></div>

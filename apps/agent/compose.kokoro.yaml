@@ -1,0 +1,22 @@
+name: metamate-kokoro
+services:
+  kokoro:
+    # v0.10.0 CPU image; immutable registry manifest verified during implementation.
+    image: ghcr.io/remsky/kokoro-fastapi-cpu:v0.10.0@sha256:f54c5960c2b9387f6349080a9944f8bc7e8cdb98a4ef9238cb0b0f9ff9795f44
+    ports:
+      - "127.0.0.1:8880:8880"
+    environment:
+      USE_GPU: "false"
+      API_LOG_LEVEL: WARNING
+      ENABLE_WEB_PLAYER: "false"
+      ENABLE_DEBUG_ENDPOINTS: "false"
+      ENABLE_VOICE_TAGS: "false"
+      ENABLE_SSML: "false"
+      ENABLE_WEBSOCKET_TTS: "false"
+      CORS_ENABLED: "false"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8880/health', timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      retries: 12
+      start_period: 90s

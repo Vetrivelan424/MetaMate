@@ -5,11 +5,12 @@
   "type": "module",
   "scripts": {
     "build": "tsc --project tsconfig.build.json",
-    "provider:check": "node --env-file=../../.env scripts/check-provider.mjs",
+    "provider:check": "node --env-file=../../.env --import tsx scripts/check-provider.mjs",
     "dev": "tsx watch src/server.ts dev",
-    "lint": "eslint src --max-warnings 0",
+    "lint": "eslint src tests scripts --max-warnings 0",
     "start": "node dist/server.js start",
-    "typecheck": "tsc --noEmit --project tsconfig.json"
+    "typecheck": "tsc --noEmit --project tsconfig.json",
+    "test": "vitest run"
   },
   "dependencies": {
     "@livekit/agents": "1.12.0",

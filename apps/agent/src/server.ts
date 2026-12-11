@@ -7,6 +7,7 @@ import { z } from "zod";
 import { AgentBrowserClient } from "./browser-client.js";
 import { createBrowserTools } from "./browser-tools.js";
 import { loadAgentConfig } from "./config.js";
+import { KokoroTTS } from "./kokoro-tts.js";
 
 const config = loadAgentConfig();
 
@@ -17,9 +18,15 @@ export default defineAgent({
     if (context.job.room?.name !== `metamate-${metadata.sessionId}`) throw new Error("Agent room scope mismatch");
     const browser = new AgentBrowserClient(config.METAMATE_API_URL, metadata.sessionId, metadata.agentToken);
     const session = new voice.AgentSession({
-      llm: new google.realtime.RealtimeModel({
-        model: config.AI_MODEL, voice: "Puck", apiKey: config.GOOGLE_API_KEY,
+      stt: new google.beta.GeminiSTT({
+        model: config.GEMINI_STT_MODEL, apiKey: config.GOOGLE_API_KEY,
+        mode: "verbatim", language: "en-US",
       }),
+      llm: new google.LLM({ model: config.AI_MODEL, apiKey: config.GOOGLE_API_KEY }),
+      tts: new KokoroTTS(config),
+      // The SDK supplies bundled local Silero VAD. No hosted turn detector is needed.
+      turnHandling: { turnDetection: "vad" },
+      ttsReadIdleTimeout: config.KOKORO_TIMEOUT_MS,
     });
     await session.start({
       agent: voice.Agent.create({

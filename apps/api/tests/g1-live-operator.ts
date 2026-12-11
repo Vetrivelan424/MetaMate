@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createServer as createPortServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -71,6 +71,8 @@ const vitePath = fileURLToPath(new URL("../../web/node_modules/vite/bin/vite.js"
 const email = "g1-operator@example.test";
 const password = randomBytes(24).toString("hex");
 const spokenSmoke = process.argv.includes("--agent-spoken-smoke");
+// Operator mode: a person speaks an unscripted request through the real local microphone and hears the reply.
+const humanVoice = process.argv.includes("--agent-human-voice");
 const spokenAudioFile = process.env.METAMATE_TEST_AUDIO_WAV ?? "";
 if (spokenSmoke && !spokenAudioFile) throw new Error("METAMATE_TEST_AUDIO_WAV is required for synthetic spoken smoke");
 const productProcess = spawn(process.execPath, [productPath], {
@@ -91,6 +93,8 @@ let expertBrowser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
 let roomName: string | undefined;
 let agentProcess: ReturnType<typeof spawn> | undefined;
 let agentLog = "";
+let agentFullLog = "";
+let agentToken: string | undefined;
 
 try {
   await runMigrations(database.db);
@@ -102,7 +106,6 @@ try {
   });
   const link = await products.createLink(FICTIONAL_WORKSPACE_ID, product.id);
   const gatewayRef: { current?: WorkerGateway } = {};
-  let agentToken: string | undefined;
   const sessionRooms: Pick<LiveKitRoomService, "createRoom" | "deleteRoom" | "dispatchAgent" | "participantToken"> = {
     createRoom: (sessionId) => rooms.createRoom(sessionId),
     deleteRoom: (name) => rooms.deleteRoom(name),
@@ -167,7 +170,8 @@ try {
     await new Promise<void>((resolve, reject) => {
       const timeout = setTimeout(() => { reject(new Error("Agent worker registration timed out")); }, 45_000);
       const onOutput = (chunk: Buffer) => {
-        agentLog = (agentLog + chunk.toString()).slice(-12_000);
+        agentLog = (agentLog + chunk.toString()).slice(-60_000);
+        agentFullLog += chunk.toString();
         if (chunk.toString().includes("registered worker")) {
           clearTimeout(timeout);
           resolve();
@@ -328,7 +332,8 @@ try {
   const started = await sessions.start(link.slug, randomUUID());
   roomName = started.roomName;
   if (process.argv.includes("--agent-join")) {
-    viewerBrowser = await chromium.launch({ channel: "chrome", headless: true,
+    viewerBrowser = await chromium.launch({ channel: "chrome", headless: !humanVoice,
+      ...(humanVoice ? { args: ["--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"] } : {}),
       ...(spokenSmoke ? { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
         `--use-file-for-fake-audio-capture=${spokenAudioFile}%noloop`] } : {}),
     });
@@ -355,6 +360,28 @@ try {
     console.log(spokenSmoke
       ? "C05 voice startup subset passed: Gemini joined the real room and published a microphone track before the synthetic spoken request."
       : "C05 voice startup subset passed: the explicitly dispatched LiveKit agent joined the real room and published a microphone track. No spoken user request was tested.");
+    const evidenceLines = () => agentLog.split(/\r?\n/).filter((line) => line.includes("metamate:evidence"));
+    const awaitVerifiedReply = async (label: string, timeoutMs: number) => {
+      try {
+        await waitFor(() => Promise.resolve(evidenceLines().some((line, index, lines) =>
+          line.includes('"verified":true') && lines.slice(0, index).some((earlier) => earlier.includes('"user_transcript"')) &&
+          lines.slice(index + 1).some((later) => later.includes('"role":"assistant"')))), label, timeoutMs);
+      } finally {
+        console.log(`Agent evidence:\n${evidenceLines().map((line) => line.replace(/^.*metamate:evidence /, "")).join("\n")}`);
+      }
+    };
+    if (humanVoice) {
+      await agentViewer.waitForTimeout(4_000);
+      await agentViewer.getByRole("button", { name: "Turn on mic" }).click();
+      await waitFor(async () => (await livekit.room.listParticipants(started.roomName))
+        .some((item) => item.identity.startsWith("prospect:") &&
+          item.tracks.some((track) => track.source === TrackSource.MICROPHONE)),
+      "operator prospect microphone publication", 30_000);
+      console.log("SPEAK_NOW: in the visible meeting window, ask MetaMate in your own words to show something in LogiFlow (for example reports or delayed shipments). Waiting up to 4 minutes.");
+      await awaitVerifiedReply("human spoken request, verified action and agent reply", 240_000);
+      await agentViewer.waitForTimeout(15_000);
+      console.log(`C05 human voice run: product URL ${new URL(productPage.url()).pathname}. Confirm aloud/afterwards whether the spoken answer was heard and correct.`);
+    }
     if (spokenSmoke) {
       await agentViewer.waitForTimeout(4_000);
       await agentViewer.getByRole("button", { name: "Turn on mic" }).click();
@@ -372,6 +399,7 @@ try {
         console.error(`Synthetic speech diagnostics: ${JSON.stringify(tracks)}; product URL ${productPage.url()}; recent worker output:\n${redacted.slice(-5_000)}`);
         throw error;
       }
+      await awaitVerifiedReply("agent reply after verified action", 45_000);
     }
   }
   await waitFor(async () => extensionWorker.evaluate(async () => {
@@ -390,7 +418,7 @@ try {
   const observed = await gateway.execute(paired.workspaceId, {
     action: "observe", sessionId: started.sessionId, workerId: paired.workerId,
     commandId: randomUUID(), snapshotId: transportSnapshot.snapshotId,
-    expectedOutcome: spokenSmoke ? "Shipment status" : "Shipments", timeoutMs: 15_000,
+    ...(humanVoice ? {} : { expectedOutcome: spokenSmoke ? "Shipment status" : "Shipments" }), timeoutMs: 15_000,
   });
   assert.equal(observed.success, true);
   assert.equal(observed.verified, true);
@@ -486,6 +514,13 @@ try {
   }
 } finally {
   agentProcess?.kill();
+  const agentLogFile = process.env.METAMATE_AGENT_LOG_FILE;
+  if (agentLogFile && agentFullLog) {
+    // Ignored local diagnostics only; strip ESC bytes, the session agent credential and long opaque values.
+    await writeFile(agentLogFile, agentFullLog.replaceAll(String.fromCharCode(27), "")
+      .replaceAll(agentToken ?? "not-a-token", "[agent credential redacted]")
+      .replace(/[A-Za-z0-9_-]{40,}/g, "[long value redacted]")).catch(() => undefined);
+  }
   await viewerBrowser?.close();
   await expertBrowser?.close();
   await workerBrowser?.close();

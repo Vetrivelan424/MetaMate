@@ -1,4 +1,5 @@
 import { llm } from "@livekit/agents";
+import { identifierSchema } from "@metamate/shared";
 import { z } from "zod";
 
 import { AgentBrowserClient } from "./browser-client.js";
@@ -32,13 +33,14 @@ export function createBrowserTools(client: AgentBrowserClient) {
       name: "click_observed_element",
       description: "Click a safe observed link or read-only filter button from the latest product snapshot. Use the exact element ID and snapshot ID. A verified result is required before saying the action succeeded.",
       parameters: z.object({
-        snapshotId: z.uuid(), elementId: z.uuid(),
-        expectedOutcome: z.string().max(1_000).nullable(),
+        snapshotId: identifierSchema, elementId: identifierSchema,
+        expectedVisibleText: z.string().max(200).nullable()
+          .describe("Exact short text copied from the observed target label or a heading you expect to be visible after the action, for example \"Reports\". Not a sentence or goal. Use null if unknown."),
       }),
-      execute: async ({ snapshotId, elementId, expectedOutcome }, { abortSignal }) => {
+      execute: async ({ snapshotId, elementId, expectedVisibleText }, { abortSignal }) => {
         try {
           const outcome = await client.execute({ action: "click", snapshotId, elementId,
-            ...(expectedOutcome ? { expectedOutcome } : {}) }, abortSignal);
+            ...(expectedVisibleText ? { expectedOutcome: expectedVisibleText } : {}) }, abortSignal);
           return { verified: outcome.result.success && outcome.result.verified,
             summary: outcome.result.evidence.summary,
             visibleText: outcome.result.evidence.visibleText,
@@ -52,13 +54,14 @@ export function createBrowserTools(client: AgentBrowserClient) {
       name: "select_observed_filter",
       description: "Select a listed safe option on an observed read-only product filter; use the exact element and snapshot IDs.",
       parameters: z.object({
-        snapshotId: z.uuid(), elementId: z.uuid(), value: z.string().max(512),
-        expectedOutcome: z.string().max(1_000).nullable(),
+        snapshotId: identifierSchema, elementId: identifierSchema, value: z.string().max(512),
+        expectedVisibleText: z.string().max(200).nullable()
+          .describe("Exact short text copied from the observed target label or a heading you expect to be visible after the action, for example \"Reports\". Not a sentence or goal. Use null if unknown."),
       }),
-      execute: async ({ snapshotId, elementId, value, expectedOutcome }, { abortSignal }) => {
+      execute: async ({ snapshotId, elementId, value, expectedVisibleText }, { abortSignal }) => {
         try {
           const outcome = await client.execute({ action: "select", snapshotId, elementId, value,
-            ...(expectedOutcome ? { expectedOutcome } : {}) }, abortSignal);
+            ...(expectedVisibleText ? { expectedOutcome: expectedVisibleText } : {}) }, abortSignal);
           return { verified: outcome.result.success && outcome.result.verified,
             summary: outcome.result.evidence.summary,
             visibleText: outcome.result.evidence.visibleText,
@@ -70,7 +73,7 @@ export function createBrowserTools(client: AgentBrowserClient) {
       name: "scroll_product_page",
       description: "Scroll the authorized product page by a bounded distance when content is below or above the viewport.",
       parameters: z.object({
-        snapshotId: z.uuid(), direction: z.enum(["up", "down"]), distancePx: z.number().int().positive().max(2_000),
+        snapshotId: identifierSchema, direction: z.enum(["up", "down"]), distancePx: z.number().int().positive().max(2_000),
       }),
       execute: async ({ snapshotId, direction, distancePx }, { abortSignal }) => {
         try {

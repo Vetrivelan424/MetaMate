@@ -13,6 +13,7 @@
     "capture:live-operator": "node --env-file=../../.env --import tsx tests/capture-live-operator.ts",
     "gate:g1-live": "node --env-file=../../.env --import tsx tests/g1-live-operator.ts",
     "gate:g1-transport": "node --env-file=../../.env --import tsx tests/g1-live-operator.ts --transport-only",
+    "c05:human-voice": "node --env-file=../../.env --import tsx tests/g1-live-operator.ts --transport-only --agent-join --agent-human-voice",
     "guest:live-smoke": "node --env-file=../../.env --import tsx tests/g1-live-operator.ts --guest-only",
     "expert:live-smoke": "node --env-file=../../.env --import tsx tests/g1-live-operator.ts --guest-only --expert-flow",
     "provision:demo-admin": "node --env-file=../../.env --import tsx scripts/provision-demo-admin.ts",

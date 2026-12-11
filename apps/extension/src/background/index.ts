@@ -8,8 +8,10 @@ import {
 } from "@metamate/shared";
 
 import { installCaptureLifecycle } from "./capture.js";
+import { installWorkerGateway } from "./gateway.js";
 
 interface ObservationScope {
+  tabId: number;
   authorizedOrigin: string;
   sessionId: string;
   productId: string;
@@ -72,12 +74,12 @@ function result(command: BrowserCommand, currentUrl: string, started: number, in
   });
 }
 
-async function execute(command: BrowserCommand): Promise<BrowserResult> {
+export async function executeBrowserCommand(command: BrowserCommand): Promise<BrowserResult> {
   const started = Date.now();
   const deadline = started + command.timeoutMs;
   const stored = await chrome.storage.local.get("observationScope");
   const scope = stored.observationScope as ObservationScope | undefined;
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const tab = scope?.tabId ? await chrome.tabs.get(scope.tabId).catch(() => undefined) : undefined;
   const currentUrl = tab?.url ?? "about:blank";
   if (!scope || !tab?.id || !tab.url || new URL(tab.url).origin !== scope.authorizedOrigin) {
     return result(command, sanitizedUrl(currentUrl), started, {
@@ -128,6 +130,7 @@ chrome.runtime.onInstalled.addListener(() => {
 });
 
 installCaptureLifecycle();
+installWorkerGateway(executeBrowserCommand);
 
 chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id || typeof message !== "object" || message === null || !("type" in message)
@@ -137,7 +140,7 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
     sendResponse({ ok: false, code: "FORBIDDEN_ACTION" });
     return false;
   }
-  void execute(parsed.data).then((browserResult) => {
+  void executeBrowserCommand(parsed.data).then((browserResult) => {
     sendResponse({ ok: true, result: browserResult });
   }).catch(() => {
     sendResponse({ ok: false, code: "VERIFICATION_FAILED" });

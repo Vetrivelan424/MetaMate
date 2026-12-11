@@ -3,24 +3,24 @@
 Verified implementation checkpoint. Never store secret values. Each owner edits their own section; D2 reconciles integration.
 
 ## Integration snapshot (D2)
-- Last updated UTC: 2026-12-11T00:34:00Z
-- Branch / checkpoint commit: `main` / `3e8c174` before the T06 live checkpoint
-- Current phase/gate: Phase 1 / T06 and T07 live media verified; G1 is now due and remains open pending an authenticated browser command round trip alongside the media. H02 remains implemented-unverified pending a human expert run.
-- Remaining time to deadline: approximately 12 hours 26 minutes at checkpoint
-- Current startup/test status: T06 operator-assisted Chrome capture published the actual LogiFlow tab to a real LiveKit room; a second browser rendered Shipments and then Reports after same-origin navigation. T07 remote camera/audio and synthetic screen test passed separately. Root CI passed lint, strict typecheck, 35/35 tests and build. No authenticated API-to-extension browser command round trip, speech, or human handover was demonstrated. `start:demo` has not been accepted as a full journey.
+- Last updated UTC: 2026-12-11T00:57:00Z
+- Branch / checkpoint commit: `main` / `fcfee92` before the G1 transport checkpoint
+- Current phase/gate: Phase 1 / T06 and T07 live media verified; G1 transport subset passed but combined command plus media run remains open. H02 remains implemented-unverified pending a human expert run.
+- Remaining time to deadline: approximately 12 hours 3 minutes at checkpoint
+- Current startup/test status: T06 operator-assisted Chrome capture published the actual LogiFlow tab to a real LiveKit room; a second browser rendered Shipments and then Reports. The extension now authenticated to the API gateway and returned a fresh verified LogiFlow result from an API-issued command. The combined G1 run armed capture but timed out waiting for the additional required Chrome click. Root CI for G1 changes passed lint, strict typecheck, 35/35 tests and build; the transport smoke passed again after cleanup changes. No AI speech or human handover was demonstrated. `start:demo` has not been accepted as a full journey.
 - Shared contract changes / pending PRs: no C02 shared-contract changes; `origin` is configured but no authorized target branch or PR was identified. Do not push `main` by assumption.
 - Next integration gate: G1; all dependency tasks T02/T04/T05/T06/T07 are verified.
-- Exact next action: connect the extension to the authenticated worker gateway, correlate an API-issued browser command to a fresh verified LogiFlow result while the actual tab media remains in the same room, and record G1 evidence. The user confirmed an expert device is available for later H02 acceptance.
+- Exact next action: run the combined `gate:g1-live` harness when a local operator can click the Chrome action, verify the Reports command and remote pixels in one room; meanwhile complete C07 guest entry and Product Studio so an actual prospect can start a session without the extension.
 
 ## D1 — Extension & AI
-- Branch / checkpoint: `main` / `3e8c174` before T06 live changes are committed
-- Current task ID / status: T06 / VERIFIED (operator-assisted); next shared task G1 / IN_PROGRESS preflight, with all dependencies verified. Intended acceptance: real media and an authenticated API-to-extension browser command round trip on the integration machine.
+- Branch / checkpoint: `main` / `fcfee92` before G1 transport changes are committed
+- Current task ID / status: G1 / IMPLEMENTED_UNVERIFIED; authenticated API-to-extension transport and fresh result verified, combined live media/command acceptance waiting for another local toolbar click. Intended acceptance remains real media and an authenticated command round trip in one session.
 - Completed verified IDs / evidence references: F04 / F04-20261211-01; T03 / T03-20261211-01; T04 / T04-20261211-01; T06 / T06-20261211-live.
-- Changed files / pending changes: `apps/extension/{manifest.json,scripts/build.mjs,scripts/snapshot-smoke.mjs,src/setup,src/background/capture.ts,src/offscreen/index.ts}`, `apps/api/{package.json,tests/capture-live-operator.ts}` and D1/integration evidence docs await the T06 checkpoint commit.
-- Last actual test command / result: `pnpm --filter @metamate/api run capture:live-operator` passed after a real toolbar click. LiveKit server saw worker screen publication; remote viewer decoded actual Shipments and Reports pages. Both ignored screenshots were visually inspected. Extension safety smoke passed. Root CI passed lint, strict typecheck, 35/35 tests and build after final T06 additions.
-- Blockers / required approvals or env NAMES only: capture still requires local Chrome toolbar activation for each worker session. `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_AGENT_NAME` are needed at runtime. No credentials stored in Git.
-- Next eligible task / dependency / acceptance check: G1 / T02,T04,T05,T06,T07 verified / real LiveKit media remains visible during an authenticated, correlated browser command and fresh result.
-- Exact resume command or action: inspect `WorkerGateway` and extension action routing, add scoped Socket.IO worker transport, then run a live integrated command against the designated LogiFlow tab. Keep G1 unchecked until observed.
+- Changed files / pending changes: `apps/extension/{manifest.json,package.json,scripts/snapshot-smoke.mjs,src/background/{index.ts,capture.ts,gateway.ts},src/setup/{index.ts,setup.html}}`, `apps/api/{package.json,tests/g1-live-operator.ts}`, `pnpm-lock.yaml` and G1 evidence docs await review/commit.
+- Last actual test command / result: `pnpm --filter @metamate/api run gate:g1-transport` passed again after final cleanup change: real paired MV3 worker registered through Socket.IO, received session assignment, armed capture with server-issued token, and returned a fresh verified browser result. Extension safety smoke and root CI passed lint, strict typecheck, 35/35 tests and build. Combined `gate:g1-live` timed out waiting for the new local Chrome toolbar click; no simultaneous media/command claim.
+- Blockers / required approvals or env NAMES only: G1 live acceptance needs a new local Chrome toolbar click while the harness is running. `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_AGENT_NAME` are needed at runtime. No credentials stored in Git.
+- Next eligible task / dependency / acceptance check: G1 combined live acceptance / T02,T04,T05,T06,T07 verified / real LiveKit media visibly changes while an authenticated correlated browser command returns a fresh result.
+- Exact resume command or action: run `pnpm --filter @metamate/api run gate:g1-live`; when `READY_FOR_OPERATOR_CLICK` appears, operator clicks the MetaMate Worker action once on LogiFlow Shipments. Inspect two ignored remote screenshots and command result. Keep G1 unchecked until passed.
 
 ## D2 — Backend & Integration
 - Branch / checkpoint: `main` / `773bcc1` (H02 implementation committed; live acceptance pending)
@@ -51,6 +51,7 @@ Verified implementation checkpoint. Never store secret values. Each owner edits 
 - H02 / D2 / IMPLEMENTED_UNVERIFIED. Implemented in `773bcc1`. CI passed 35/35 and automated Chrome connected prospect and expert-role participants to a real provider room. API invitation tests use provider stand-in; no human employee accepted/joined. Evidence: H02-20261211-code and H02-20261211-live. Keep unchecked. H05 remains dependency-blocked; no unrelated P0 D2 task is eligible until external/other-track state changes.
 
 ## FE — Designer / Frontend
+- C07 / FE / IN_PROGRESS preflight at `main` / `fcfee92`: C01, C04 and T07 are verified. Intended acceptance: a prospect opens a real guest link on a second browser, consents, starts the API session without the extension, receives a scoped room token and joins the actual LiveKit room; Product Studio must register/publish a real sandbox product and show truthful worker readiness. G1 combined live remains pending the separate local toolbar click.
 - Branch / checkpoint: `main` / `e9dacaa` before T07 working tree checkpoint
 - Current task ID / status: T07 / VERIFIED; next FE task is C07, dependent on C01/C04/T07, with a prospect starting a real session through a guest link.
 - Completed verified IDs / evidence references: F05 / F05-20261211-01; T07 / T07-20261211-01.

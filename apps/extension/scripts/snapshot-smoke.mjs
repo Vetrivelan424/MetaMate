@@ -64,10 +64,15 @@ try {
     productId: randomUUID(),
     workerId: randomUUID(),
   };
-  await worker.evaluate((value) => chrome.storage.local.set({ observationScope: value }), scope);
   const page = await context.newPage();
   await page.setViewportSize({ width: 1280, height: 450 });
   await page.goto(`${baseUrl}/login?token=${secret}`);
+  const tabId = await worker.evaluate(async (origin) => {
+    const tabs = await chrome.tabs.query({});
+    return tabs.find((tab) => tab.url?.startsWith(origin))?.id;
+  }, baseUrl);
+  assert.ok(tabId);
+  await worker.evaluate((value) => chrome.storage.local.set({ observationScope: value }), { ...scope, tabId });
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
   const observe = async () => worker.evaluate(async () => {
@@ -132,11 +137,6 @@ try {
     type: "metamate:capture-configure", configuration: { tabId: -1 },
   }));
   assert.equal(invalidCapture.code, "INVALID_CONFIGURATION");
-  const tabId = await worker.evaluate(async (origin) => {
-    const tabs = await chrome.tabs.query({});
-    return tabs.find((tab) => tab.url?.startsWith(origin))?.id;
-  }, baseUrl);
-  assert.ok(tabId);
   const setupPage = await context.newPage();
   await setupPage.goto(`chrome-extension://${new URL(worker.url()).host}/setup.html`);
   await setupPage.getByLabel("Product tab").selectOption(String(tabId));
@@ -155,7 +155,7 @@ try {
   assert.equal((await worker.evaluate(() => chrome.storage.session.get("captureState"))).captureState.state, "disconnected");
   assert.equal((await worker.evaluate(() => chrome.storage.session.get("captureConfiguration"))).captureConfiguration, undefined);
   await worker.evaluate((value) => chrome.storage.local.set({ observationScope: value }), {
-    ...scope, authorizedOrigin: baseUrl,
+    ...scope, tabId, authorizedOrigin: baseUrl,
   });
   await page.bringToFront();
   assert.equal((await observe()).code, "UNAUTHORIZED_ORIGIN");

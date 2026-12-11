@@ -11,6 +11,8 @@
     "livekit:smoke": "node --env-file=../../.env --import tsx tests/livekit-live-smoke.ts",
     "meeting:live-smoke": "node --env-file=../../.env --import tsx tests/meeting-live-smoke.ts",
     "capture:live-operator": "node --env-file=../../.env --import tsx tests/capture-live-operator.ts",
+    "gate:g1-live": "node --env-file=../../.env --import tsx tests/g1-live-operator.ts",
+    "gate:g1-transport": "node --env-file=../../.env --import tsx tests/g1-live-operator.ts --transport-only",
     "start": "node dist/server.js",
     "test": "vitest run",
     "typecheck": "tsc --noEmit --project tsconfig.json"

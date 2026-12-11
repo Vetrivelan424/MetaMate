@@ -158,6 +158,9 @@ importers:
       livekit-client:
         specifier: 2.26.3
         version: 2.26.3(@types/dom-mediacapture-record@1.0.22)
+      socket.io-client:
+        specifier: 4.8.4
+        version: 4.8.4
       zod:
         specifier: 4.1.12
         version: 4.1.12

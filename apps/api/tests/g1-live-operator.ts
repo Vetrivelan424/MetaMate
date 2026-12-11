@@ -1,0 +1,221 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { createServer } from "node:http";
+import { createServer as createPortServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { TrackSource } from "@livekit/protocol";
+import { LiveKitAPI } from "livekit-server-sdk";
+import { chromium } from "playwright-core";
+
+import { createApp } from "../src/app.js";
+import { createDatabase } from "../src/database/client.js";
+import { runMigrations } from "../src/database/migrate.js";
+import { FICTIONAL_WORKSPACE_ID, seedFictionalWorkspace } from "../src/database/seed.js";
+import { LiveKitRoomService, loadLiveKitConfig } from "../src/modules/livekit/room-service.js";
+import { ProductService } from "../src/modules/products/product-service.js";
+import { SessionService } from "../src/modules/sessions/session-service.js";
+import { WorkerGateway } from "../src/realtime/worker-gateway.js";
+
+async function freePort(): Promise<number> {
+  const server = createPortServer();
+  await new Promise<void>((resolve) => { server.listen(0, "127.0.0.1", resolve); });
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("No local port available");
+  await new Promise<void>((resolve) => { server.close(() => { resolve(); }); });
+  return address.port;
+}
+
+async function waitForHttp(url: string): Promise<void> {
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    try { if ((await fetch(url, { signal: AbortSignal.timeout(500) })).ok) return; }
+    catch { /* local service is starting */ }
+    await new Promise<void>((resolve) => { setTimeout(resolve, 200); });
+  }
+  throw new Error(`Local service did not start: ${url}`);
+}
+
+async function waitFor(check: () => Promise<boolean>, label: string, timeoutMs = 20_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await check()) return;
+    await new Promise<void>((resolve) => { setTimeout(resolve, 200); });
+  }
+  throw new Error(`Timed out waiting for ${label}`);
+}
+
+const config = loadLiveKitConfig(process.env);
+const rooms = new LiveKitRoomService(config);
+const livekit = new LiveKitAPI({ host: config.LIVEKIT_URL, apiKey: config.LIVEKIT_API_KEY,
+  secret: config.LIVEKIT_API_SECRET, requestTimeout: 10 });
+const productPort = await freePort();
+const webPort = await freePort();
+const productOrigin = `http://127.0.0.1:${String(productPort)}`;
+const webOrigin = `http://127.0.0.1:${String(webPort)}`;
+const profile = await mkdtemp(join(tmpdir(), "metamate-g1-live-"));
+const extensionPath = fileURLToPath(new URL("../../extension/dist/", import.meta.url));
+const productPath = fileURLToPath(new URL("../../demo-product/dist/server.js", import.meta.url));
+const vitePath = fileURLToPath(new URL("../../web/node_modules/vite/bin/vite.js", import.meta.url));
+const email = "g1-operator@example.test";
+const password = randomBytes(24).toString("hex");
+const productProcess = spawn(process.execPath, [productPath], {
+  env: { ...process.env, NODE_ENV: "test", LOGIFLOW_PORT: String(productPort),
+    LOGIFLOW_DATABASE_URL: "file::memory:", LOGIFLOW_DEMO_EMAIL: email, LOGIFLOW_DEMO_PASSWORD: password },
+  stdio: "ignore",
+});
+const preview = spawn(process.execPath, [vitePath, "preview", "--host", "127.0.0.1", "--port", String(webPort), "--strictPort"], {
+  cwd: fileURLToPath(new URL("../../web/", import.meta.url)), stdio: "ignore",
+});
+const database = createDatabase(":memory:");
+let gateway: WorkerGateway | undefined;
+let httpServer: ReturnType<typeof createServer> | undefined;
+let workerBrowser: Awaited<ReturnType<typeof chromium.launchPersistentContext>> | undefined;
+let viewerBrowser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
+let roomName: string | undefined;
+
+try {
+  await runMigrations(database.db);
+  await seedFictionalWorkspace(database.db);
+  await Promise.all([waitForHttp(`${productOrigin}/health`), waitForHttp(webOrigin)]);
+  const products = new ProductService(database.db);
+  const product = await products.register(FICTIONAL_WORKSPACE_ID, {
+    name: "G1 fictional LogiFlow", authorizedOrigin: productOrigin,
+  });
+  const link = await products.createLink(FICTIONAL_WORKSPACE_ID, product.id);
+  const gatewayRef: { current?: WorkerGateway } = {};
+  const sessions = new SessionService(database.db, products, rooms, {
+    assignSession: (workspaceId, workerId, sessionId, productId, assignedRoom) => {
+      if (!gatewayRef.current) throw new Error("Worker gateway not ready");
+      gatewayRef.current.assignSession(workspaceId, workerId, sessionId, productId, assignedRoom);
+    },
+  });
+  const api = createApp(database.db, sessions);
+  httpServer = createServer(api.app);
+  gateway = new WorkerGateway(httpServer, api.workers, [webOrigin]);
+  gatewayRef.current = gateway;
+  await new Promise<void>((resolve) => { httpServer?.listen(0, "127.0.0.1", resolve); });
+  const address = httpServer.address();
+  if (!address || typeof address === "string") throw new Error("API port unavailable");
+  const apiUrl = `http://127.0.0.1:${String(address.port)}`;
+  const paired = await api.workers.pair(FICTIONAL_WORKSPACE_ID, {
+    productId: product.id, authorizedOrigin: productOrigin,
+  });
+  workerBrowser = await chromium.launchPersistentContext(profile, {
+    channel: "chrome", headless: false,
+    args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],
+  });
+  const extensionWorker = workerBrowser.serviceWorkers()[0] ?? await workerBrowser.waitForEvent("serviceworker");
+  const extensionOrigin = `chrome-extension://${new URL(extensionWorker.url()).host}`;
+  const productPage = await workerBrowser.newPage();
+  await productPage.setViewportSize({ width: 1280, height: 820 });
+  await productPage.goto(`${productOrigin}/login`);
+  await productPage.getByLabel("Email").fill(email);
+  await productPage.getByLabel("Password").fill(password);
+  await productPage.getByRole("button", { name: "Sign in" }).click();
+  await productPage.waitForURL("**/shipments");
+  const tabId = await extensionWorker.evaluate(async (url) => {
+    const browserApi = (globalThis as unknown as { chrome: { tabs: {
+      query: (filter: object) => Promise<{ url?: string; id?: number }[]>;
+    } } }).chrome;
+    return (await browserApi.tabs.query({})).find((tab) => tab.url === url)?.id;
+  }, productPage.url());
+  assert.ok(tabId);
+  const setup = await workerBrowser.newPage();
+  await setup.goto(`${extensionOrigin}/setup.html`);
+  const response = await setup.evaluate((configuration) => {
+    const browserApi = (globalThis as unknown as { chrome: { runtime: {
+      sendMessage: (message: object) => Promise<unknown>;
+    } } }).chrome;
+    return browserApi.runtime.sendMessage({ type: "metamate:gateway-configure", configuration });
+  }, { apiUrl, authorizedOrigin: productOrigin, tabId,
+    workspaceId: paired.workspaceId, productId: paired.productId, workerId: paired.workerId,
+    token: paired.token, livekitUrl: config.LIVEKIT_URL });
+  assert.equal((response as { ok: boolean }).ok, true, "Extension refused worker configuration");
+  await waitFor(async () => (await products.readiness(FICTIONAL_WORKSPACE_ID, product.id)).workerReady,
+    "authenticated worker readiness");
+  const started = await sessions.start(link.slug, randomUUID());
+  roomName = started.roomName;
+  await waitFor(async () => extensionWorker.evaluate(async () => {
+    const browserApi = (globalThis as unknown as { chrome: { storage: { session: {
+      get: (key: string) => Promise<{ captureState?: { state?: string } }>;
+    } } } }).chrome;
+    return (await browserApi.storage.session.get("captureState")).captureState?.state === "armed";
+  }), "assigned session capture arming");
+  const observeSnapshot = async () => extensionWorker.evaluate(async (selectedTabId) => {
+    const browserApi = (globalThis as unknown as { chrome: { tabs: {
+      sendMessage: (id: number, message: object) => Promise<{ snapshot?: unknown }>;
+    } } }).chrome;
+    return (await browserApi.tabs.sendMessage(selectedTabId, { type: "metamate:observe" })).snapshot;
+  }, tabId) as Promise<{ snapshotId: string; discoveredElements: { id: string; label: string }[] }>;
+  const transportSnapshot = await observeSnapshot();
+  const observed = await gateway.execute(paired.workspaceId, {
+    action: "observe", sessionId: started.sessionId, workerId: paired.workerId,
+    commandId: randomUUID(), snapshotId: transportSnapshot.snapshotId,
+    expectedOutcome: "Shipments", timeoutMs: 15_000,
+  });
+  assert.equal(observed.success, true);
+  assert.equal(observed.verified, true);
+  assert.ok(observed.newSnapshotId && observed.newSnapshotId !== transportSnapshot.snapshotId);
+  if (process.argv.includes("--transport-only")) {
+    console.log("G1 transport subset passed: authenticated API-to-extension observe command returned fresh verified LogiFlow evidence. Live media remains unverified in this run.");
+  } else {
+  await productPage.bringToFront();
+  viewerBrowser = await chromium.launch({ channel: "chrome", headless: true });
+  const viewer = await viewerBrowser.newPage();
+  await viewer.addInitScript(({ url, token, id }) => {
+    history.replaceState({ usr: { url, token, sessionId: id }, key: "g1-live", idx: 0 }, "", "/meeting");
+  }, { url: config.LIVEKIT_URL, token: started.token, id: started.sessionId });
+  await viewer.goto(`${webOrigin}/meeting`);
+  await viewer.waitForFunction(() => document.querySelector(".meeting-status")?.textContent === "Connected", undefined,
+    { timeout: 20_000 });
+  console.log("READY_FOR_OPERATOR_CLICK: In visible Chrome, select LogiFlow Shipments and click MetaMate Worker once. G1 will then send an authenticated browser command while the viewer watches the tab.");
+  await waitFor(async () => extensionWorker.evaluate(async () => {
+    const browserApi = (globalThis as unknown as { chrome: { storage: { session: {
+      get: (key: string) => Promise<{ captureState?: { state?: string } }>;
+    } } } }).chrome;
+    return (await browserApi.storage.session.get("captureState")).captureState?.state === "published";
+  }), "operator-activated screen publication", 300_000);
+  await viewer.waitForFunction(() => {
+    const video = document.querySelector<HTMLVideoElement>('video[aria-label="Live product screen"]');
+    return !!video && video.videoWidth > 0 && video.readyState >= 2;
+  }, undefined, { timeout: 20_000 });
+  const worker = (await livekit.room.listParticipants(roomName)).find((item) => item.identity === `worker:${paired.workerId}`);
+  assert.ok(worker?.tracks.some((track) => track.source === TrackSource.SCREEN_SHARE));
+  await mkdir(new URL("../../web/test-results/", import.meta.url), { recursive: true });
+  const first = await viewer.locator('video[aria-label="Live product screen"]').screenshot({
+    path: fileURLToPath(new URL("../../web/test-results/g1-shipments.png", import.meta.url)),
+  });
+  const snapshot = await observeSnapshot();
+  const reports = snapshot.discoveredElements.find((element) => element.label === "Reports");
+  assert.ok(reports, "Actual Reports element missing from page snapshot");
+  const result = await gateway.execute(paired.workspaceId, {
+    action: "click", sessionId: started.sessionId, workerId: paired.workerId,
+    commandId: randomUUID(), snapshotId: snapshot.snapshotId, elementId: reports.id,
+    expectedOutcome: "Shipment status", timeoutMs: 15_000,
+  });
+  assert.equal(result.success, true, "Authenticated command did not succeed");
+  assert.equal(result.verified, true, "Command result lacked fresh outcome verification");
+  assert.ok(result.newSnapshotId && result.newSnapshotId !== snapshot.snapshotId);
+  await productPage.waitForURL("**/reports");
+  await viewer.waitForTimeout(2_000);
+  const second = await viewer.locator('video[aria-label="Live product screen"]').screenshot({
+    path: fileURLToPath(new URL("../../web/test-results/g1-reports.png", import.meta.url)),
+  });
+  assert.notEqual(createHash("sha256").update(first).digest("hex"), createHash("sha256").update(second).digest("hex"));
+  console.log("G1 live passed: authenticated API-to-extension click returned fresh verified Reports evidence while the real designated tab was visible in the same LiveKit room.");
+  }
+} finally {
+  await viewerBrowser?.close();
+  await workerBrowser?.close();
+  await gateway?.close();
+  if (httpServer) await new Promise<void>((resolve) => { httpServer?.close(() => { resolve(); }); });
+  database.close();
+  productProcess.kill();
+  preview.kill();
+  if (roomName) await rooms.deleteRoom(roomName).catch(() => undefined);
+  await rm(profile, { recursive: true, force: true, maxRetries: 3, retryDelay: 500 });
+}

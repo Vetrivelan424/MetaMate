@@ -5,9 +5,12 @@ function requiredElement(selector: string): Element {
 }
 
 const form = requiredElement("#setup-form") as HTMLFormElement;
+const gatewayForm = requiredElement("#gateway-form") as HTMLFormElement;
 const tabInput = requiredElement("#tab") as HTMLSelectElement;
 const status = requiredElement("#status") as HTMLDivElement;
+const gatewayStatus = requiredElement("#gateway-status") as HTMLDivElement;
 const stopButton = requiredElement("#stop") as HTMLButtonElement;
+const disconnectButton = requiredElement("#disconnect") as HTMLButtonElement;
 
 function input(id: string): string {
   const element = document.querySelector<HTMLInputElement>(`#${id}`);
@@ -16,11 +19,12 @@ function input(id: string): string {
 }
 
 async function showState(): Promise<void> {
-  const stored = await chrome.storage.session.get("captureState");
+  const stored = await chrome.storage.session.get(["captureState", "gatewayState"]);
   const state = stored.captureState as { state?: string; reason?: string } | undefined;
   status.textContent = state?.state === "published" ? "Sharing the selected product tab."
     : state?.state === "armed" ? "Armed. Switch to the selected tab and click the MetaMate toolbar icon."
       : state?.reason ? `Capture stopped: ${state.reason}` : "Capture is stopped.";
+  gatewayStatus.textContent = typeof stored.gatewayState === "string" ? stored.gatewayState : "Worker disconnected.";
 }
 
 async function loadTabs(): Promise<void> {
@@ -58,11 +62,43 @@ form.addEventListener("submit", (event) => {
       configuration: { tabId, authorizedOrigin, sessionId, workerId, livekitUrl, workerToken },
     });
     if (!response.ok) throw new Error(response.code ?? "Unable to arm capture");
-    await chrome.storage.local.set({ observationScope: { authorizedOrigin, sessionId, productId, workerId } });
+    await chrome.storage.local.set({ observationScope: { tabId, authorizedOrigin, sessionId, productId, workerId } });
     const token = document.querySelector<HTMLInputElement>("#token");
     if (token) token.value = "";
     await showState();
   })().catch((error: unknown) => { status.textContent = error instanceof Error ? error.message : "Unable to arm capture"; });
+});
+
+gatewayForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  void (async () => {
+    const tabId = Number(tabInput.value);
+    const tab = await chrome.tabs.get(tabId);
+    if (!tab.url) throw new Error("Selected product tab is unavailable");
+    const apiUrl = input("api-url");
+    const origin = new URL(apiUrl).origin;
+    if (!await chrome.permissions.contains({ origins: [`${origin}/*`] })) {
+      if (!await chrome.permissions.request({ origins: [`${origin}/*`] })) throw new Error("API origin permission declined");
+    }
+    const response: { ok: boolean; code?: string } = await chrome.runtime.sendMessage({
+      type: "metamate:gateway-configure", configuration: {
+        apiUrl, authorizedOrigin: new URL(tab.url).origin, tabId,
+        workspaceId: input("workspace"), productId: input("product"), workerId: input("worker"),
+        token: input("pair-token"), livekitUrl: input("livekit"),
+      },
+    });
+    if (!response.ok) throw new Error(response.code ?? "Unable to connect worker");
+    const pairToken = document.querySelector<HTMLInputElement>("#pair-token");
+    if (pairToken) pairToken.value = "";
+    await showState();
+  })().catch((error: unknown) => {
+    gatewayStatus.textContent = error instanceof Error ? error.message : "Unable to connect worker";
+  });
+});
+
+disconnectButton.addEventListener("click", () => {
+  void chrome.runtime.sendMessage({ type: "metamate:gateway-stop" }).then(() => showState())
+    .catch(() => { gatewayStatus.textContent = "Unable to disconnect worker."; });
 });
 
 stopButton.addEventListener("click", () => {
@@ -71,6 +107,6 @@ stopButton.addEventListener("click", () => {
 });
 
 chrome.storage.onChanged.addListener((changes, areaName) => {
-  if (areaName === "session" && "captureState" in changes) void showState();
+  if (areaName === "session" && ("captureState" in changes || "gatewayState" in changes)) void showState();
 });
 void loadTabs().catch(() => { status.textContent = "Unable to list product tabs."; });

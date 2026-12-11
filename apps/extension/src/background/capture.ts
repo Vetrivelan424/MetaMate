@@ -9,7 +9,7 @@ const captureConfigurationSchema = z.strictObject({
   livekitUrl: z.url().refine((value) => value.startsWith("wss://") || value.startsWith("ws://")),
   workerToken: z.string().min(20).max(8_192),
 });
-type CaptureConfiguration = z.infer<typeof captureConfigurationSchema>;
+export type CaptureConfiguration = z.infer<typeof captureConfigurationSchema>;
 
 const sensitivePath = /(?:^|\/)(?:login|signin|auth|checkout|payment|billing)(?:\/|$)/i;
 
@@ -30,7 +30,7 @@ async function offscreenReady(): Promise<void> {
   });
 }
 
-async function stopCapture(reason: string): Promise<void> {
+export async function stopCapture(reason: string): Promise<void> {
   const contexts = await chrome.runtime.getContexts({ contextTypes: [chrome.runtime.ContextType.OFFSCREEN_DOCUMENT] });
   if (contexts.some((context) => context.documentUrl === chrome.runtime.getURL("offscreen.html"))) {
     await chrome.runtime.sendMessage({ target: "offscreen", type: "metamate:offscreen-stop" }).catch(() => undefined);
@@ -39,6 +39,15 @@ async function stopCapture(reason: string): Promise<void> {
   await chrome.storage.session.remove("captureConfiguration");
   await chrome.storage.session.set({ captureState: { state: "disconnected", reason } });
   await chrome.action.setBadgeText({ text: "" });
+}
+
+export async function armCapture(input: CaptureConfiguration): Promise<void> {
+  const config = captureConfigurationSchema.parse(input);
+  await stopCapture("Reconfigured by local operator or assigned session");
+  await chrome.storage.session.set({
+    captureConfiguration: config,
+    captureState: { state: "armed", tabId: config.tabId },
+  });
 }
 
 async function startCapture(tab: chrome.tabs.Tab): Promise<void> {
@@ -99,10 +108,8 @@ export function installCaptureLifecycle(): void {
     if (message.type !== "metamate:capture-configure" || !("configuration" in message)) return false;
     const parsed = captureConfigurationSchema.safeParse(message.configuration);
     if (!parsed.success) { sendResponse({ ok: false, code: "INVALID_CONFIGURATION" }); return false; }
-    void stopCapture("Reconfigured by local operator").then(() => chrome.storage.session.set({
-      captureConfiguration: parsed.data,
-      captureState: { state: "armed", tabId: parsed.data.tabId },
-    })).then(() => { sendResponse({ ok: true }); });
+    void armCapture(parsed.data).then(() => { sendResponse({ ok: true }); })
+      .catch(() => { sendResponse({ ok: false, code: "INVALID_CONFIGURATION" }); });
     return true;
   });
   chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {

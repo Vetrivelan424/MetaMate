@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 
 import { ServerOptions, cli, defineAgent, voice } from "@livekit/agents";
-import * as openai from "@livekit/agents-plugin-openai";
+import * as google from "@livekit/agents-plugin-google";
 import { z } from "zod";
 
 import { AgentBrowserClient } from "./browser-client.js";
@@ -9,7 +9,6 @@ import { createBrowserTools } from "./browser-tools.js";
 import { loadAgentConfig } from "./config.js";
 
 const config = loadAgentConfig();
-process.env.OPENAI_API_KEY = config.AI_API_KEY;
 
 export default defineAgent({
   entry: async (context) => {
@@ -18,7 +17,9 @@ export default defineAgent({
     if (context.job.room?.name !== `metamate-${metadata.sessionId}`) throw new Error("Agent room scope mismatch");
     const browser = new AgentBrowserClient(config.METAMATE_API_URL, metadata.sessionId, metadata.agentToken);
     const session = new voice.AgentSession({
-      llm: new openai.realtime.RealtimeModel({ model: config.AI_VOICE_MODEL, voice: "marin" }),
+      llm: new google.realtime.RealtimeModel({
+        model: config.AI_MODEL, voice: "Puck", apiKey: config.GOOGLE_API_KEY,
+      }),
     });
     await session.start({
       agent: voice.Agent.create({
@@ -35,4 +36,5 @@ export default defineAgent({
 cli.runApp(new ServerOptions({
   agent: fileURLToPath(import.meta.url),
   agentName: config.LIVEKIT_AGENT_NAME,
+  initializeProcessTimeout: 60_000,
 }));

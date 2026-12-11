@@ -70,6 +70,9 @@ const agentPath = fileURLToPath(new URL("../../agent/dist/server.js", import.met
 const vitePath = fileURLToPath(new URL("../../web/node_modules/vite/bin/vite.js", import.meta.url));
 const email = "g1-operator@example.test";
 const password = randomBytes(24).toString("hex");
+const spokenSmoke = process.argv.includes("--agent-spoken-smoke");
+const spokenAudioFile = process.env.METAMATE_TEST_AUDIO_WAV ?? "";
+if (spokenSmoke && !spokenAudioFile) throw new Error("METAMATE_TEST_AUDIO_WAV is required for synthetic spoken smoke");
 const productProcess = spawn(process.execPath, [productPath], {
   env: { ...process.env, NODE_ENV: "test", LOGIFLOW_PORT: String(productPort),
     LOGIFLOW_DATABASE_URL: "file::memory:", LOGIFLOW_DEMO_EMAIL: email, LOGIFLOW_DEMO_PASSWORD: password },
@@ -325,18 +328,51 @@ try {
   const started = await sessions.start(link.slug, randomUUID());
   roomName = started.roomName;
   if (process.argv.includes("--agent-join")) {
+    viewerBrowser = await chromium.launch({ channel: "chrome", headless: true,
+      ...(spokenSmoke ? { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
+        `--use-file-for-fake-audio-capture=${spokenAudioFile}%noloop`] } : {}),
+    });
+    const agentViewer = await viewerBrowser.newPage();
+    await agentViewer.addInitScript(({ url, token, id }) => {
+      history.replaceState({ usr: { url, token, sessionId: id }, key: "c05-voice", idx: 0 }, "", "/meeting");
+    }, { url: config.LIVEKIT_URL, token: started.token, id: started.sessionId });
+    await agentViewer.goto(`${webOrigin}/meeting`);
+    await agentViewer.waitForFunction(() =>
+      document.querySelector(".meeting-status")?.textContent === "Connected", undefined, { timeout: 20_000 });
     try {
       await waitFor(async () => (await livekit.room.listParticipants(started.roomName))
         .some((item) => item.tracks.some((track) => track.source === TrackSource.MICROPHONE)),
-      "real agent microphone publication", 60_000);
+      "real agent microphone publication", 90_000);
     } catch (error) {
       const participants = await livekit.room.listParticipants(started.roomName);
       const redacted = agentLog.replaceAll(agentToken ?? "not-a-token", "[agent credential redacted]")
         .replace(/[A-Za-z0-9_-]{40,}/g, "[long value redacted]");
-      console.error(`Agent join diagnostics: ${String(participants.length)} room participants; worker exit ${String(agentProcess?.exitCode)}; recent worker output:\n${redacted.slice(-4_000)}`);
+      const tracks = participants.map((item) => ({ identity: item.identity,
+        sources: item.tracks.map((track) => track.source) }));
+      console.error(`Agent join diagnostics: ${JSON.stringify(tracks)}; worker exit ${String(agentProcess?.exitCode)}; recent worker output:\n${redacted.slice(-5_000)}`);
       throw error;
     }
-    console.log("C05 voice startup subset passed: the explicitly dispatched LiveKit agent joined the real room and published a microphone track. No spoken user request was tested.");
+    console.log(spokenSmoke
+      ? "C05 voice startup subset passed: Gemini joined the real room and published a microphone track before the synthetic spoken request."
+      : "C05 voice startup subset passed: the explicitly dispatched LiveKit agent joined the real room and published a microphone track. No spoken user request was tested.");
+    if (spokenSmoke) {
+      await agentViewer.waitForTimeout(4_000);
+      await agentViewer.getByRole("button", { name: "Turn on mic" }).click();
+      await waitFor(async () => (await livekit.room.listParticipants(started.roomName))
+        .some((item) => item.identity.startsWith("prospect:") &&
+          item.tracks.some((track) => track.source === TrackSource.MICROPHONE)),
+      "synthetic prospect microphone publication", 20_000);
+      try { await productPage.waitForURL("**/reports", { timeout: 90_000 }); }
+      catch (error) {
+        const participants = await livekit.room.listParticipants(started.roomName);
+        const tracks = participants.map((item) => ({ identity: item.identity,
+          sources: item.tracks.map((track) => track.source) }));
+        const redacted = agentLog.replaceAll(agentToken ?? "not-a-token", "[agent credential redacted]")
+          .replace(/[A-Za-z0-9_-]{40,}/g, "[long value redacted]");
+        console.error(`Synthetic speech diagnostics: ${JSON.stringify(tracks)}; product URL ${productPage.url()}; recent worker output:\n${redacted.slice(-5_000)}`);
+        throw error;
+      }
+    }
   }
   await waitFor(async () => extensionWorker.evaluate(async () => {
     const browserApi = (globalThis as unknown as { chrome: { storage: { session: {
@@ -354,12 +390,16 @@ try {
   const observed = await gateway.execute(paired.workspaceId, {
     action: "observe", sessionId: started.sessionId, workerId: paired.workerId,
     commandId: randomUUID(), snapshotId: transportSnapshot.snapshotId,
-    expectedOutcome: "Shipments", timeoutMs: 15_000,
+    expectedOutcome: spokenSmoke ? "Shipment status" : "Shipments", timeoutMs: 15_000,
   });
   assert.equal(observed.success, true);
   assert.equal(observed.verified, true);
   assert.ok(observed.newSnapshotId && observed.newSnapshotId !== transportSnapshot.snapshotId);
-  if (process.argv.includes("--agent-browser")) {
+  if (spokenSmoke) {
+    assert.ok(observed.evidence.visibleText.includes("Shipment status"),
+      "Synthetic spoken request did not produce verified Reports evidence");
+    console.log("C05 synthetic spoken subset passed: a generated speech request caused Gemini to invoke a safe observed browser action and reach the real LogiFlow Reports page. Human unscripted speech and the correct spoken explanation remain unverified.");
+  } else if (process.argv.includes("--agent-browser")) {
     assert.ok(agentToken, "Session did not issue an agent-only credential");
     const browserPath = `${apiUrl}/api/v1/agent/sessions/${started.sessionId}`;
     const unauthorized = await fetch(`${browserPath}/snapshot`, {

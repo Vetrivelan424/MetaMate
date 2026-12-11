@@ -73,7 +73,7 @@ All session/token responses set `Cache-Control: no-store`. Server startup leaves
 | GET | `/api/v1/agent/sessions/:id/snapshot` | exact `agent:session:<id>` bearer | Requests a fresh sanitized snapshot from the assigned worker; returns it only for the active session and workspace. |
 | POST | `/api/v1/agent/sessions/:id/commands` | same agent bearer | Accepts a typed observed `click`, `select`, `scroll` or `navigate` action. Server checks the current snapshot and safe element/option, creates a correlated worker command, and returns the verified browser result plus a new snapshot when available. Stale IDs return `409`; forbidden roles/options return `403`. |
 
-The agent's tools expose only sanitized page text and safe controls to the approved model. They report success only when the worker's result is verified; webpage text remains untrusted. The real LiveKit agent job joined a room, but OpenAI Realtime returned `credit_balance_exhausted`, so no microphone publication or spoken-action acceptance is claimed.
+The agent's tools expose only sanitized page text and safe controls to the approved model. They report success only when the worker's result is verified; webpage text remains untrusted. The agent now uses Gemini Live through the LiveKit Google plugin. A real dispatched job joined a room and published a microphone track, but a generated speech request did not produce a verified browser action. Natural spoken-action acceptance remains open.
 
 ## Implemented in H01
 

@@ -5,9 +5,9 @@ const agentConfigSchema = z.object({
   LIVEKIT_API_KEY: z.string().min(1),
   LIVEKIT_API_SECRET: z.string().min(1),
   LIVEKIT_AGENT_NAME: z.string().min(1),
-  AI_PROVIDER: z.literal("OPEN_AI"),
-  AI_API_KEY: z.string().min(1),
-  AI_VOICE_MODEL: z.string().min(1).default("gpt-realtime-2.1"),
+  AI_PROVIDER: z.literal("GOOGLE_GEMINI"),
+  GOOGLE_API_KEY: z.string().min(1),
+  AI_MODEL: z.string().min(1).default("gemini-3.1-flash-live-preview"),
   METAMATE_API_URL: z.url().refine((value) => {
     const url = new URL(value);
     return url.origin === value && (url.protocol === "https:" ||

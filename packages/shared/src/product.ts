@@ -7,6 +7,11 @@ export const productRegistrationSchema = z.strictObject({
   authorizedOrigin: authorizedOriginSchema,
 });
 
+export const registeredProductSchema = productRegistrationSchema.extend({
+  id: identifierSchema,
+  workspaceId: identifierSchema,
+});
+
 export const demoLinkCreateSchema = z.strictObject({
   productId: identifierSchema,
 });
@@ -27,6 +32,14 @@ export const demoLinkResponseSchema = z.strictObject({
   productId: identifierSchema,
   slug: z.string().min(1),
   expiresAt: utcTimestampSchema,
+});
+
+export const demoLinkMetadataSchema = z.strictObject({
+  productId: identifierSchema,
+  productName: z.string().min(1),
+  authorizedOrigin: authorizedOriginSchema,
+  expiresAt: utcTimestampSchema,
+  readiness: productReadinessSchema,
 });
 
 export type ProductRegistration = z.infer<typeof productRegistrationSchema>;

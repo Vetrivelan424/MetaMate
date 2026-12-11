@@ -69,7 +69,8 @@ const publicErrorCode = (error: unknown): ApiErrorCode => {
   return "INTERNAL_ERROR";
 };
 
-export const createApp = (db: Database, sessions?: SessionService, invitations?: InvitationService) => {
+export const createApp = (db: Database, sessions?: SessionService, invitations?: InvitationService,
+  allowedOrigins: string[] = []) => {
   const app = express();
   const auth = new AuthService(db);
   const workers = new WorkerService(db, auth);
@@ -83,6 +84,20 @@ export const createApp = (db: Database, sessions?: SessionService, invitations?:
     return principal;
   };
   app.disable("x-powered-by");
+  app.use((request, response, next) => {
+    const origin = request.header("origin");
+    if (origin && allowedOrigins.includes(origin)) {
+      response.set("Access-Control-Allow-Origin", origin);
+      response.vary("Origin");
+      response.set("Access-Control-Allow-Methods", "GET,POST,PATCH,PUT,OPTIONS");
+      response.set("Access-Control-Allow-Headers", "Authorization,Content-Type");
+    }
+    if (request.method === "OPTIONS") {
+      response.sendStatus(origin && allowedOrigins.includes(origin) ? 204 : 403);
+      return;
+    }
+    next();
+  });
   app.use(express.json({ limit: "64kb" }));
 
   app.get("/health", (_request, response) => {

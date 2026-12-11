@@ -32,7 +32,7 @@ All boxes start unchecked because the repository has not been inspected. This is
 - [x] C04 | D2 | P0 | deps: C01,T02,T05 | Atomic worker allocation, session lifecycle, readiness and scoped room/worker/agent tokens. **Accept:** one worker assigned; concurrent allocation denied. `VERIFIED` (C04-20261211-01); preparing state and truthful capture/agent readiness remain until C05/T06 evidence.
 - [ ] C05 | D1 | P0 | deps: T05,T04,C04 | LiveKit voice agent with typed browser tools and result verification. **Accept:** natural spoken request triggers actual action and correct spoken result.
 - [ ] C06 | D1 | P0 | deps: C05 | Interruptions, goal change, cancellation, uncertain response, safe action policy. **Accept:** real changed request stops stale actions and replans.
-- [ ] C07 | FE | P0 | deps: C01,C04,T07 | Product Studio + prospect entry, consent, session status, publish/copy link. **Accept:** prospect on second browser/device starts live session without extension.
+- [x] C07 | FE | P0 | deps: C01,C04,T07 | Product Studio + prospect entry, consent, session status, publish/copy link. **Accept:** prospect on second browser/device starts live session without extension. `VERIFIED` (C07-20261211-01); Studio registered/paired/published via real API, clipboard matched the issued link, and an extensionless Chrome used that exact link to consent, start a real `preparing` session and join its LiveKit room. Screen activation and AI voice remain separate gates.
 - [ ] G2 | ALL | P0 | deps: C03,C04,C05,C06,C07,G1 | First live AI demo. **Accept:** actual login, live call, actual screen, unscripted voice request, verified navigation/result. Record evidence and limitations.
 
 ## Phase 3 — Human Bridge and cleanup (H6–9)

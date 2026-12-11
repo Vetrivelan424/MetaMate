@@ -91,3 +91,9 @@ This is an internal persisted calendar, not Google/Microsoft availability. A new
 The invitation is delivered by persisted polling for the future expert UI, not by email/SMS. Automated API tests use a provider stand-in; a separate live smoke connects a prospect and expert-role Chrome participant to one real LiveKit room. No human expert has accepted and spoken in a real call yet, so H02 remains unchecked in the execution plan.
 
 The remaining endpoint inventory and purpose remain in `docs/MASTER-PROMPT.md` section 7 until their modules implement concrete request/response schemas. C01 does not claim session allocation, browser policy or calendar endpoints.
+
+## C07 browser integration
+
+The API permits browser cross-origin requests only from exact `ALLOWED_ORIGINS` entries. Allowed preflights return the requested origin with `Authorization,Content-Type` headers and `GET,POST,PATCH,PUT,OPTIONS` methods; other origins receive no access header and rejected preflights. The web app reads `VITE_API_URL` and the public `VITE_LIVEKIT_URL` at build/dev startup; neither variable may contain a service secret.
+
+Product Studio signs in through `/auth/login`, registers a product through `/products`, pairs a worker through `/workers/pair`, checks `/products/:id/readiness`, and issues `/demo-links`. It keeps the admin token and one-hour worker pairing token in page memory only and shows the latter once for operator handoff to the extension Options page. Guest entry resolves `/demo-links/:slug`, requires explicit consent, posts `/sessions`, and joins the returned room with the scoped prospect token. A connected LiveKit client may still be in API session state `preparing` until capture/agent readiness is proven. No public `live` transition is claimed.

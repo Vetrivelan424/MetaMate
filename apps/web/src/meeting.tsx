@@ -6,6 +6,7 @@ export interface MeetingConnection {
   url: string;
   token: string;
   sessionId: string;
+  sessionState?: "preparing" | "live";
 }
 
 interface VisibleTrack {
@@ -117,7 +118,7 @@ export function LiveMeeting({ connection, onLeave }: { connection: MeetingConnec
   }
 
   return <section className="meeting" aria-label="Live demo meeting">
-    <div className="meeting-heading"><div><span className="meeting-kicker">LIVE DEMO</span><h1>In the room</h1><p>Watch the product as it changes. Ask your guide to show the outcome you need.</p></div><span className={`meeting-status ${status === "Connected" ? "meeting-status--connected" : ""}`} role="status">{status}</span></div>
+    <div className="meeting-heading"><div><span className="meeting-kicker">LIVE DEMO</span><h1>In the room</h1><p>Watch the product as it changes. Ask your guide to show the outcome you need.</p>{connection.sessionState === "preparing" && <p className="meeting-preparing">Session preparing: the operator may need to activate the product screen.</p>}</div><span className={`meeting-status ${status === "Connected" ? "meeting-status--connected" : ""}`} role="status">{status}</span></div>
     <div className="meeting-grid">
       <div className="meeting-stage" aria-label="Shared product screen">
         <div className="meeting-stage-label">PRODUCT SCREEN</div>

@@ -19,6 +19,27 @@ export const workerPairingResponseSchema = z.strictObject({
 export type WorkerPairingRequest = z.infer<typeof workerPairingRequestSchema>;
 export type WorkerPairingResponse = z.infer<typeof workerPairingResponseSchema>;
 
+export const userLoginResponseSchema = z.strictObject({
+  token: z.string().min(20),
+  expiresAt: utcTimestampSchema,
+  principal: z.strictObject({
+    kind: z.literal("user"),
+    userId: identifierSchema,
+    workspaceId: identifierSchema,
+    role: z.enum(["admin", "employee"]),
+    sessionId: identifierSchema,
+  }),
+});
+
+export const sessionStartResponseSchema = z.strictObject({
+  sessionId: identifierSchema,
+  roomName: z.string().min(1),
+  state: z.literal("preparing"),
+  workerId: identifierSchema,
+  dispatchId: z.string().min(1),
+  token: z.string().min(20),
+});
+
 export const apiErrorCodeSchema = z.enum([
   "AUTHENTICATION_REQUIRED",
   "CALENDAR_CONFLICT",

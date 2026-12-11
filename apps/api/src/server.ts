@@ -34,7 +34,7 @@ const sessions = rooms ? new SessionService(database.db, products, rooms, {
   },
 }) : undefined;
 const invitations = rooms ? new InvitationService(database.db, products, new ExpertService(database.db), rooms) : undefined;
-const { app, workers } = createApp(database.db, sessions, invitations);
+const { app, workers } = createApp(database.db, sessions, invitations, config.allowedOrigins);
 const httpServer = createServer(app);
 const workerGateway = new WorkerGateway(httpServer, workers, config.allowedOrigins);
 workerGatewayRef.current = workerGateway;

@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { TrackSource } from "@livekit/protocol";
 import { LiveKitAPI } from "livekit-server-sdk";
 import { chromium } from "playwright-core";
+import { registeredProductSchema, workerPairingResponseSchema } from "@metamate/shared";
 
 import { createApp } from "../src/app.js";
 import { createDatabase } from "../src/database/client.js";
@@ -54,8 +55,10 @@ const livekit = new LiveKitAPI({ host: config.LIVEKIT_URL, apiKey: config.LIVEKI
   secret: config.LIVEKIT_API_SECRET, requestTimeout: 10 });
 const productPort = await freePort();
 const webPort = await freePort();
+const apiPort = await freePort();
 const productOrigin = `http://127.0.0.1:${String(productPort)}`;
 const webOrigin = `http://127.0.0.1:${String(webPort)}`;
+const apiUrl = `http://127.0.0.1:${String(apiPort)}`;
 const profile = await mkdtemp(join(tmpdir(), "metamate-g1-live-"));
 const extensionPath = fileURLToPath(new URL("../../extension/dist/", import.meta.url));
 const productPath = fileURLToPath(new URL("../../demo-product/dist/server.js", import.meta.url));
@@ -67,8 +70,9 @@ const productProcess = spawn(process.execPath, [productPath], {
     LOGIFLOW_DATABASE_URL: "file::memory:", LOGIFLOW_DEMO_EMAIL: email, LOGIFLOW_DEMO_PASSWORD: password },
   stdio: "ignore",
 });
-const preview = spawn(process.execPath, [vitePath, "preview", "--host", "127.0.0.1", "--port", String(webPort), "--strictPort"], {
+const preview = spawn(process.execPath, [vitePath, "dev", "--host", "127.0.0.1", "--port", String(webPort), "--strictPort"], {
   cwd: fileURLToPath(new URL("../../web/", import.meta.url)), stdio: "ignore",
+  env: { ...process.env, VITE_API_URL: apiUrl, VITE_LIVEKIT_URL: config.LIVEKIT_URL },
 });
 const database = createDatabase(":memory:");
 let gateway: WorkerGateway | undefined;
@@ -93,14 +97,19 @@ try {
       gatewayRef.current.assignSession(workspaceId, workerId, sessionId, productId, assignedRoom);
     },
   });
-  const api = createApp(database.db, sessions);
+  const api = createApp(database.db, sessions, undefined, [webOrigin]);
+  const studioPassword = randomBytes(24).toString("hex");
+  await api.auth.provisionWorkspaceUser({
+    workspaceId: FICTIONAL_WORKSPACE_ID, email: "studio-admin@example.test",
+    password: studioPassword, displayName: "Studio Admin", role: "admin",
+  });
   httpServer = createServer(api.app);
   gateway = new WorkerGateway(httpServer, api.workers, [webOrigin]);
   gatewayRef.current = gateway;
-  await new Promise<void>((resolve) => { httpServer?.listen(0, "127.0.0.1", resolve); });
+  await new Promise<void>((resolve) => { httpServer?.listen(apiPort, "127.0.0.1", resolve); });
   const address = httpServer.address();
   if (!address || typeof address === "string") throw new Error("API port unavailable");
-  const apiUrl = `http://127.0.0.1:${String(address.port)}`;
+  assert.equal(address.port, apiPort);
   const paired = await api.workers.pair(FICTIONAL_WORKSPACE_ID, {
     productId: product.id, authorizedOrigin: productOrigin,
   });
@@ -137,6 +146,84 @@ try {
   assert.equal((response as { ok: boolean }).ok, true, "Extension refused worker configuration");
   await waitFor(async () => (await products.readiness(FICTIONAL_WORKSPACE_ID, product.id)).workerReady,
     "authenticated worker readiness");
+  if (process.argv.includes("--guest-only")) {
+    viewerBrowser = await chromium.launch({ channel: "chrome", headless: true });
+    const studio = await viewerBrowser.newPage();
+    await studio.goto(`${webOrigin}/studio`);
+    await studio.getByLabel("Workspace ID").fill(FICTIONAL_WORKSPACE_ID);
+    await studio.getByLabel("Email").fill("studio-admin@example.test");
+    await studio.getByLabel("Password").fill(studioPassword);
+    await studio.getByRole("button", { name: "Sign in" }).click();
+    await studio.getByText("Administrator signed in.", { exact: false }).waitFor();
+    await studio.getByLabel("Product name").fill("Studio-created LogiFlow");
+    await studio.getByLabel("Approved sandbox origin").fill(productOrigin);
+    const productResponse = studio.waitForResponse((item) => item.url().endsWith("/api/v1/products")
+      && item.request().method() === "POST");
+    await studio.getByRole("button", { name: "Register product" }).click();
+    const productBody: unknown = await (await productResponse).json();
+    const studioProduct = registeredProductSchema.parse((productBody as { data?: unknown }).data);
+    await studio.getByText("Studio-created LogiFlow", { exact: true }).waitFor();
+    const pairResponse = studio.waitForResponse((item) => item.url().endsWith("/api/v1/workers/pair")
+      && item.request().method() === "POST");
+    await studio.getByRole("button", { name: "Issue worker pairing" }).click();
+    const pairBody: unknown = await (await pairResponse).json();
+    const studioWorker = workerPairingResponseSchema.parse((pairBody as { data?: unknown }).data);
+    await studio.getByLabel("One-hour pairing token").waitFor();
+    const stopped = await setup.evaluate(() => {
+      const browserApi = (globalThis as unknown as { chrome: { runtime: {
+        sendMessage: (message: object) => Promise<{ ok: boolean }>;
+      } } }).chrome;
+      return browserApi.runtime.sendMessage({ type: "metamate:gateway-stop" });
+    });
+    assert.equal(stopped.ok, true);
+    const switched = await setup.evaluate((configuration) => {
+      const browserApi = (globalThis as unknown as { chrome: { runtime: {
+        sendMessage: (message: object) => Promise<{ ok: boolean }>;
+      } } }).chrome;
+      return browserApi.runtime.sendMessage({ type: "metamate:gateway-configure", configuration });
+    }, { apiUrl, authorizedOrigin: productOrigin, tabId,
+      workspaceId: studioWorker.workspaceId, productId: studioProduct.id, workerId: studioWorker.workerId,
+      token: studioWorker.token, livekitUrl: config.LIVEKIT_URL });
+    assert.equal(switched.ok, true);
+    await waitFor(async () => (await products.readiness(FICTIONAL_WORKSPACE_ID, studioProduct.id)).workerReady,
+      "Studio-paired worker readiness");
+    await studio.getByRole("button", { name: "Refresh" }).click();
+    await studio.getByText("ready for allocation", { exact: false }).waitFor();
+    await studio.getByRole("button", { name: "Issue demo link" }).click();
+    const studioLink = await studio.locator("a.guest-link").getAttribute("href");
+    if (!studioLink?.startsWith("/demo/")) throw new Error("Studio did not issue a scoped guest link");
+    const studioGrant = await products.resolveLink(studioLink.slice("/demo/".length));
+    assert.equal(studioGrant.productName, "Studio-created LogiFlow");
+    await studio.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: webOrigin });
+    await studio.getByRole("button", { name: "Copy guest link" }).click();
+    await studio.getByText("Copied.", { exact: true }).waitFor();
+    assert.equal(await studio.evaluate(() => navigator.clipboard.readText()), `${webOrigin}${studioLink}`);
+    await mkdir(new URL("../../web/test-results/", import.meta.url), { recursive: true });
+    await studio.screenshot({ path: fileURLToPath(new URL("../../web/test-results/studio-c07.png", import.meta.url)), fullPage: true });
+    const guest = await viewerBrowser.newPage();
+    const studioSlug = studioLink.slice("/demo/".length);
+    await guest.goto(`${webOrigin}${studioLink}`);
+    await guest.getByRole("heading", { name: "Meet Studio-created LogiFlow live." }).waitFor();
+    await guest.screenshot({ path: fileURLToPath(new URL("../../web/test-results/guest-c07.png", import.meta.url)), fullPage: true });
+    await guest.getByRole("checkbox").check();
+    await guest.getByRole("button", { name: "Start live demo" }).click();
+    await guest.waitForURL("**/meeting");
+    await guest.waitForFunction(() => document.querySelector(".meeting-status")?.textContent === "Connected", undefined,
+      { timeout: 20_000 });
+    const guestSessionId = await guest.evaluate(() => {
+      const state: unknown = history.state;
+      return state && typeof state === "object" && "usr" in state && state.usr &&
+        typeof state.usr === "object" && "sessionId" in state.usr ? String(state.usr.sessionId) : "";
+    });
+    assert.ok(guestSessionId);
+    const guestSession = await sessions.guestStatus(guestSessionId, studioSlug);
+    assert.equal(guestSession.state, "preparing");
+    roomName = guestSession.roomName;
+    const participants = await livekit.room.listParticipants(roomName);
+    assert.ok(participants.some((participant) => participant.identity.startsWith("prospect:")),
+      "LiveKit did not report the extensionless guest participant");
+    console.log("C07 live guest passed: Product Studio signed in, registered, paired and published real API resources; an extensionless browser opened a scoped link, consented, started an API session and joined the real LiveKit room in preparing state.");
+  } else {
   const started = await sessions.start(link.slug, randomUUID());
   roomName = started.roomName;
   await waitFor(async () => extensionWorker.evaluate(async () => {
@@ -207,6 +294,7 @@ try {
   });
   assert.notEqual(createHash("sha256").update(first).digest("hex"), createHash("sha256").update(second).digest("hex"));
   console.log("G1 live passed: authenticated API-to-extension click returned fresh verified Reports evidence while the real designated tab was visible in the same LiveKit room.");
+  }
   }
 } finally {
   await viewerBrowser?.close();

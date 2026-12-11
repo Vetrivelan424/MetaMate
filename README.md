@@ -34,16 +34,19 @@ Populate only the local `.env` values needed by the current task. The committed 
 | `pnpm test` | Runs every workspace test suite. |
 | `pnpm build` | Builds every workspace with a build script. |
 | `pnpm run ci` | Runs lint, typecheck, test and build in CI order. |
-| `pnpm seed:demo` | Migrates and idempotently seeds the functional LogiFlow SQLite sandbox; requires `LOGIFLOW_DEMO_EMAIL` and `LOGIFLOW_DEMO_PASSWORD` in the shell. |
-| `pnpm start:demo` | Starts required app `dev` scripts after all app scaffold tasks exist; still exits because agent and web workspaces are missing. |
+| `pnpm seed:demo` | Loads local `.env`, migrates and seeds the functional LogiFlow SQLite sandbox. |
+| `pnpm provision:demo-admin` | Loads local `.env` and provisions the fictional workspace administrator for Product Studio. |
+| `pnpm start:demo` | Loads local `.env` and starts API, agent, web and LogiFlow development services. This is not yet a verified complete AI journey. |
 
 ## Functional LogiFlow sandbox
 
 C02 provides a standalone synthetic product at `http://localhost:5174` with actual login, shipment list/filter/detail and persisted status reports. Set `LOGIFLOW_DEMO_EMAIL` and `LOGIFLOW_DEMO_PASSWORD` (12+ characters) privately in the process environment. `LOGIFLOW_DATABASE_URL` defaults to `file:./data/logiflow.db` relative to the process working directory. The committed `.env.example` is a names-only template; pnpm does not automatically load `.env` into the shell.
 
-Run `pnpm seed:demo` and `pnpm --filter @metamate/demo-product dev` from the repository root after setting those variables. The seed is idempotent and does not rotate an existing password on restart. For an isolated sandbox reset, coordinate with its owner before touching the SQLite file. `pnpm --filter @metamate/demo-product browser:smoke` launches local Chrome with runtime-generated synthetic credentials and verifies login, filtering, details, reports and logout; it never touches an external product. The API/agent/extension live demo remains incomplete.
+Run `pnpm seed:demo` after setting those variables in the ignored root `.env`. The seed is idempotent and does not rotate an existing password on restart. For an isolated sandbox reset, coordinate with its owner before touching the SQLite file. `pnpm --filter @metamate/demo-product browser:smoke` launches local Chrome with runtime-generated synthetic credentials and verifies login, filtering, details, reports and logout; it never touches an external product.
 
-The unpacked extension must be built and loaded separately in Chrome Developer Mode. Required local capture activation and provider setup will be documented by their owning tasks; F03 does not claim those integrations exist.
+For Product Studio, set `METAMATE_ADMIN_EMAIL` and `METAMATE_ADMIN_PASSWORD` (12+ characters) in the ignored `.env`, run `pnpm provision:demo-admin`, then `pnpm start:demo`. Starting the API also requires 32+ character local `AUTH_SECRET`, `WORKER_PAIRING_SECRET`, and `AGENT_SERVICE_SECRET` values, plus configured LiveKit variables. Sign in at `/studio` using workspace ID `workspace_logiflow`, register the approved LogiFlow origin, pair the worker, and copy its one-hour pairing token. The extension must be built with `pnpm --filter @metamate/extension build` and loaded separately from `apps/extension/dist` in Chrome Developer Mode. In its Options page, select the signed-in LogiFlow tab and enter the pairing details shown by Product Studio. A guest link can then open in an ordinary browser; an available worker reserves a real LiveKit room and the guest joins in `preparing` state. The operator must click the MetaMate toolbar action on the selected product tab to publish its screen.
+
+The API requires `ALLOWED_ORIGINS` to include the exact web origin. `VITE_API_URL` and `VITE_LIVEKIT_URL` are public browser URLs; `start:demo` derives them from `PORT` and `LIVEKIT_URL` if the Vite values are empty. Real AI speech, an end-to-end voice request, and human expert takeover remain unverified; see the checklist and test results before presenting those capabilities.
 
 ## Continuity and architecture
 

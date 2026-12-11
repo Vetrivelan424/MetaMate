@@ -3,6 +3,8 @@ import { Card } from "@metamate/ui";
 import { Link, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
 
 import { LiveMeeting, type MeetingConnection } from "./meeting.js";
+import { GuestEntry } from "./guest.js";
+import { ProductStudio } from "./studio.js";
 
 function Brand() {
   return <Link className="brand" to="/" aria-label="MetaMate home"><span className="brand-mark" aria-hidden="true"><span /></span><span>MetaMate</span></Link>;
@@ -24,10 +26,6 @@ function Overview() {
   </>;
 }
 
-function StudioPlaceholder() {
-  return <section className="placeholder"><span className="eyebrow">PRODUCT STUDIO</span><h1>Prepare an authorized demo.</h1><p>Product registration, worker pairing, and readiness controls are being connected to the API.</p><Link className="text-link" to="/">Return to overview <ArrowRight size={17} /></Link></section>;
-}
-
 function NotFound() {
   return <section className="placeholder"><h1>Page not found.</h1><Link className="text-link" to="/">Return to overview <ArrowRight size={17} /></Link></section>;
 }
@@ -46,5 +44,5 @@ function MeetingRoute() {
 }
 
 export function App() {
-  return <Layout><Routes><Route path="/" element={<Overview />} /><Route path="/studio" element={<StudioPlaceholder />} /><Route path="/meeting" element={<MeetingRoute />} /><Route path="*" element={<NotFound />} /></Routes></Layout>;
+  return <Layout><Routes><Route path="/" element={<Overview />} /><Route path="/studio" element={<ProductStudio />} /><Route path="/demo/:slug" element={<GuestEntry />} /><Route path="/meeting" element={<MeetingRoute />} /><Route path="*" element={<NotFound />} /></Routes></Layout>;
 }

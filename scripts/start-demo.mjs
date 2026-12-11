@@ -19,6 +19,8 @@ if (missingWorkspaces.length > 0) {
   console.error("Complete the owning scaffold tasks before claiming pnpm start:demo boots the demo.");
   process.exitCode = 1;
 } else {
+  process.env.VITE_API_URL ||= `http://localhost:${process.env.PORT || "3001"}`;
+  process.env.VITE_LIVEKIT_URL ||= process.env.LIVEKIT_URL || "";
   const recursiveArguments = [
     "--parallel",
     ...requiredWorkspaces.flatMap(([name]) => ["--filter", name]),
